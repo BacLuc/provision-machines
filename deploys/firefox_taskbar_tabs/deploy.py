@@ -262,7 +262,6 @@ subprocess.run(["firefox", url], check=False)
 Version=1.0
 Type=Application
 Name=VSHN taskbar tabs URL handler
-NoDisplay=true
 Exec={handler_script} %u
 Terminal=false
 MimeType=x-scheme-handler/https;
