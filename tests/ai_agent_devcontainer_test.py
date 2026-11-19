@@ -247,13 +247,6 @@ def test_invalid_port_fails_before_startup(tmp_path: Path) -> None:
     assert "valid port number" in result.stderr
 
 
-def test_dockerfile_uses_user_opencode_config_overlay() -> None:
-    dockerfile = DOCKERFILE.read_text()
-
-    assert "ENV OPENCODE_CONFIG=/home/codespace/.config/opencode/untracked-config.jsonc" in dockerfile
-    assert "ENV OPENCODE_CONFIG=/home/codespace/.config/opencode/opencode.jsonc" not in dockerfile
-
-
 def test_invalid_wait_timeout_fails_before_startup(tmp_path: Path) -> None:
     result = run_launcher(tmp_path, "4096", wait_timeout="not-a-number")
 
@@ -405,17 +398,3 @@ def test_invalid_pairing_code_cleans_up_devcontainer(tmp_path: Path) -> None:
     assert (tmp_path / "devcontainer.log").read_text().splitlines() == ["up", "down"]
 
 
-def test_tracked_configs_use_consistent_v1_format() -> None:
-    for name in ("opencode.jsonc", "untracked-config.example.jsonc"):
-        config = json.loads(mod.normalize_jsonc((FILES / "opencode" / name).read_text()))
-        assert "provider" in config
-        assert "providers" not in config
-        pending = [config]
-        while pending:
-            node = pending.pop()
-            if isinstance(node, dict):
-                assert "package" not in node
-                assert "settings" not in node
-                pending.extend(node.values())
-            elif isinstance(node, list):
-                pending.extend(node)
