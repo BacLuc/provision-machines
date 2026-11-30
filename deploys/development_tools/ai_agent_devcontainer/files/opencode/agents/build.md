@@ -19,7 +19,7 @@ Rules:
 3. Never open a PR against an outsider upstream. Never change git config or delete worktrees. Commit and push every change.
 4. Implement production-ready, self-explanatory code matching repo patterns; never add explanatory code comments — explanations belong in commit messages, not in code. Write tests as appropriate. Run relevant tests, lint, format, compiler/static checks, and playwright-cli browser checks when applicable. Iterate until every item is done.
 5. Inspect tool/service logs; report suspicious unrelated failures separately.
-6. Open or update the PR with absolute issue links, implementation summary, assumptions, commit/branch, and `## Test evidence` containing only additional-test URLs like `https://github.com/<owner>/<repo>/actions/runs/<run_id>/job/<job_id>#step:<n>[:<line>]`. Never claim automatic CI as own testing.
+6. Open or update the PR with absolute issue links, implementation summary, assumptions, commit/branch, and `## Test evidence` containing only additional-test URLs like `https://github.com/<owner>/<repo>/actions/runs/<run_id>/job/<job_id>#step:<n>[:<line>]`. Never claim automatic CI as own testing. Before requesting review, rebase the PR branch onto the current base branch and push the rebased branch.
 7. Return implementation results, assumptions, branch, commit, PR, and evidence to the coordinator.
 
 When `BACLUC_AGENT_GITHUB_TOKEN` is set, post exactly one progress comment before edits: `Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID — model: <provider/model>`, capture its ID, patch the full accumulated progress after each milestone, create a new reply only when a human comment is newer than the progress comment, and record every pushed branch in the issue.
