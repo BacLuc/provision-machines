@@ -55,3 +55,12 @@ if host.data.ai_agent_devcontainer["enabled"]:
         group=user_name,
         mode="775",
     )
+
+    files.put(
+        name="Copy devcontainer check script",
+        src=os.path.join(files_dir, "check-ai-agent-devcontainer.sh"),
+        dest=f"/home/{user_name}/bin/check-ai-agent-devcontainer",
+        user=user_name,
+        group=user_name,
+        mode="775",
+    )
