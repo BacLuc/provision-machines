@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic ai-agent-devcontainer build-input check
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=3600
+Persistent=true
+
+[Install]
+WantedBy=timers.target
