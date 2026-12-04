@@ -162,7 +162,9 @@ def test_runner_skips_a_stopped_day() -> None:
         (state / "stopped-today").write_text(subprocess.check_output(["date", "+%F"], text=True).strip())
         script = runner.replace("{{ checkout_dir }}", str(checkout.parent)).replace("{{ state_dir }}", str(state))
         script = script.replace("{{ branch }}", "main")
-        result = subprocess.run(["sh", "-c", script], env={**os.environ, "HOME": directory}, check=False)
+        script_path = Path(directory) / "runner.sh"
+        script_path.write_text(script)
+        result = subprocess.run(["sh", str(script_path)], env={**os.environ, "HOME": directory}, check=False)
         assert result.returncode == 0
 
 
@@ -198,7 +200,9 @@ def test_runner_skips_git_sync_in_ci_and_runs_it_outside() -> None:
         ci_script = script.replace("{{ checkout_dir }}", str(ci_checkout.parent)).replace(
             "{{ state_dir }}", str(ci_state)
         )
-        result = subprocess.run(["sh", "-c", ci_script], env={**env, "CI": "true"}, check=False)
+        script_path = Path(directory) / "ci-runner.sh"
+        script_path.write_text(ci_script)
+        result = subprocess.run(["sh", str(script_path)], env={**env, "CI": "true"}, check=False)
         assert result.returncode == 0
         assert (ci_state / "last-success-week").read_text().strip() == subprocess.check_output(
             ["date", "+%G-%V"], text=True
@@ -218,8 +222,10 @@ def test_runner_skips_git_sync_in_ci_and_runs_it_outside() -> None:
         local_script = script.replace("{{ checkout_dir }}", str(local_checkout.parent)).replace(
             "{{ state_dir }}", str(local_state)
         )
+        local_script_path = Path(directory) / "local-runner.sh"
+        local_script_path.write_text(local_script)
         result = subprocess.run(
-            ["sh", "-c", local_script], env={k: v for k, v in env.items() if k != "CI"}, check=False
+            ["sh", str(local_script_path)], env={k: v for k, v in env.items() if k != "CI"}, check=False
         )
         assert result.returncode == 42
         assert not (local_state / "running").exists()
@@ -251,8 +257,10 @@ def test_runner_marks_a_signal_during_initial_git_sync_as_stopped_today() -> Non
             .replace("{{ branch }}", "main")
             .replace('PROVISION_HOME="/home/{{ provision_user }}"', f'PROVISION_HOME="{home}"')
         )
+        script_path = Path(directory) / "runner.sh"
+        script_path.write_text(script)
         process = subprocess.Popen(
-            ["sh", "-c", script],
+            ["sh", str(script_path)],
             env={
                 key: value
                 for key, value in {**os.environ, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}"}.items()
