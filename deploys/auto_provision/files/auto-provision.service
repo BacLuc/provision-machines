@@ -6,4 +6,5 @@ ConditionACPower=true
 Type=oneshot
 User={{ provision_user }}
 Environment=CI={{ ci_environment }}
-ExecStart=/usr/bin/sudo -n /usr/local/bin/auto-provision-runner
+EnvironmentFile=-/etc/auto-provision/env
+ExecStart=/usr/local/bin/auto-provision-runner

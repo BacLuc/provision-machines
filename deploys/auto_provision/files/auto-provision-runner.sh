@@ -5,7 +5,6 @@ set -eu
 CHECKOUT_DIR="{{ checkout_dir }}"
 BRANCH="{{ branch }}"
 STATE_DIR="{{ state_dir }}"
-PROVISION_USER="{{ provision_user }}"
 PROVISION_HOME="/home/{{ provision_user }}"
 UV_BIN="$PROVISION_HOME/bin/uv"
 VENV_DIR="$STATE_DIR/venv"
@@ -13,6 +12,12 @@ SUCCESS_FILE="$STATE_DIR/last-success-week"
 STOP_FILE="$STATE_DIR/stopped-today"
 WEEK=$(date +%G-%V)
 TODAY=$(date +%F)
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+
+if [ -r /etc/auto-provision/env ]; then
+    . /etc/auto-provision/env
+fi
+export SUDO_PASSWORD="${SUDO_PASSWORD:-}"
 
 mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/lock"
@@ -41,25 +46,15 @@ if [ ! -d "$CHECKOUT_DIR/.git" ]; then
 fi
 
 if [ "${CI:-}" != "true" ]; then
-    git -C "$CHECKOUT_DIR" fetch --prune origin "$BRANCH"
-    git -C "$CHECKOUT_DIR" checkout --force "$BRANCH"
-    git -C "$CHECKOUT_DIR" reset --hard "origin/$BRANCH"
+    printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p "" git -C "$CHECKOUT_DIR" fetch --prune origin "$BRANCH"
+    sudo git -C "$CHECKOUT_DIR" checkout --force "$BRANCH"
+    sudo git -C "$CHECKOUT_DIR" reset --hard "origin/$BRANCH"
 fi
 
-if [ -r /etc/auto-provision/env ]; then
-    . /etc/auto-provision/env
-fi
-
-cleanup-script
+printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p "" cleanup-script
 cd "$CHECKOUT_DIR"
-sudo -u "$PROVISION_USER" --preserve-env=SUDO_PASSWORD env \
-    CI="${CI:-}" \
-    HOME="$PROVISION_HOME" \
-    PATH="$PROVISION_HOME/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-    UV_PROJECT_ENVIRONMENT="$VENV_DIR" \
-    XDG_RUNTIME_DIR="/run/user/$(id -u "$PROVISION_USER")" \
-    "$UV_BIN" run --locked scripts/run_pyinfra_local.py
-update-script
+UV_PROJECT_ENVIRONMENT="$VENV_DIR" "$UV_BIN" run --locked scripts/run_pyinfra_local.py
+printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p "" update-script
 
 printf '%s\n' "$WEEK" > "$SUCCESS_FILE"
 rm -f "$STATE_DIR/running" "$STOP_FILE"

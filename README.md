@@ -31,15 +31,15 @@ auto_provision = {
 }
 ```
 
-The deploy installs `/etc/sudoers.d/auto-provision`, granting the provisioning user passwordless
-sudo for `/usr/local/bin/auto-provision-runner` only. The unattended systemd oneshot starts that
-runner through `sudo -n`; the runner (root) syncs the checkout, runs the cleanup and update
-scripts, and executes the pyinfra deploy as the provisioning user with `sudo -u`, so files in the
-home directory keep their ownership. The deploy passes its own sudo credentials to the runner by
-writing a root-owned `600` `/etc/auto-provision/env` file from `auto_provision["sudo_password"]`
-or the `SUDO_PASSWORD` environment it was invoked with. The runner sources that file for the
-deploy it starts. The checkout is cloned by root and stays root-owned, so only root can edit the
-code that the scheduled run executes.
+The deploy installs no sudoers rule. The systemd unit runs the root-owned
+`/usr/local/bin/auto-provision-runner` as the provisioning user with the sudo credentials from the
+root-owned `600` `/etc/auto-provision/env`, which the deploy writes from
+`auto_provision["sudo_password"]` or the `SUDO_PASSWORD` environment it was invoked with. The
+runner authenticates `sudo` with that password for the git sync of the root-owned checkout and for
+the cleanup and update scripts, and runs the pyinfra deploy as the provisioning user, so files in
+the home directory keep their ownership. The uv venv lives in the user-owned state directory,
+outside the checkout. The deploy clones the checkout from `repo_url` and chowns it to root, so only
+root can edit the code that the scheduled run executes.
 
 The default schedule is Sundays at 12:00 with a notification two hours earlier at 10:00.
 Provisioning only runs on AC power, and a missed weekly run is not caught up later. To stop

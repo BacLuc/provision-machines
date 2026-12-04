@@ -1,4 +1,3 @@
-import getpass
 import os
 import signal
 import socket
@@ -18,22 +17,16 @@ def test_deploy_uses_jinja_templates_and_disabled_cleanup() -> None:
     assert "running=False" in deploy
 
 
-def test_deploy_provisions_passwordless_sudo_only_for_the_runner() -> None:
+def test_deploy_installs_no_sudoers_rule_and_removes_stale_ones() -> None:
     deploy = (_DEPLOY / "deploy.py").read_text()
-    sudoers = (_DEPLOY / "files" / "auto-provision.sudoers").read_text()
+    files = {path.name for path in (_DEPLOY / "files").iterdir()}
 
-    assert sudoers == ("{{ provision_user }} ALL=(root) NOPASSWD: /usr/local/bin/auto-provision-runner\n")
-    assert 'dest="/etc/sudoers.d/auto-provision"' in deploy
-    assert 'mode="0440"' in deploy
-    assert 'commands=["visudo -cf /etc/sudoers.d/auto-provision"]' in deploy
-    assert 'name="Remove auto-provision sudoers rule"' in deploy
+    assert "auto-provision.sudoers" not in files
+    assert "NOPASSWD" not in deploy
+    assert 'mode="0440"' not in deploy
+    assert "visudo" not in deploy
     assert 'path="/etc/sudoers.d/auto-provision"' in deploy
-
-    with TemporaryDirectory() as directory:
-        rendered = Path(directory) / "auto-provision"
-        rendered.write_text(sudoers.replace("{{ provision_user }}", getpass.getuser()))
-        result = subprocess.run(["visudo", "-cf", str(rendered)], check=False)
-        assert result.returncode == 0
+    assert deploy.count("present=False") >= 2
 
 
 def test_deploy_manages_a_root_owned_checkout_outside_ci() -> None:
@@ -86,8 +79,9 @@ def test_templates_configure_calendars_user_home_without_redundant_journald() ->
     notify_timer = (_DEPLOY / "files" / "auto-provision-notify.timer").read_text()
 
     assert "User={{ provision_user }}" in service
-    assert "ExecStart=/usr/bin/sudo -n /usr/local/bin/auto-provision-runner" in service
-    assert "Environment=HOME" not in service
+    assert "EnvironmentFile=-/etc/auto-provision/env" in service
+    assert "ExecStart=/usr/local/bin/auto-provision-runner" in service
+    assert "sudo" not in service
     assert "Environment=CI={{ ci_environment }}" in service
     assert "StandardOutput=journal" not in service
     assert "StandardError=journal" not in service
@@ -108,10 +102,10 @@ def test_runner_has_order_locking_and_weekly_idempotency() -> None:
     assert ". /etc/auto-provision/env" in runner
     assert "cleanup-script" in runner
     assert '"$UV_BIN" run --locked scripts/run_pyinfra_local.py' in runner
-    assert 'sudo -u "$PROVISION_USER"' in runner
+    assert 'sudo -S -p ""' in runner
     assert "update-script" in runner
     assert 'if [ "${CI:-}" != "true" ]; then' in runner
-    assert 'export XDG_RUNTIME_DIR="/run/user/$(id -u)"' not in runner
+    assert 'export XDG_RUNTIME_DIR="/run/user/$(id -u)"' in runner
     assert runner.index('if [ "${CI:-}" != "true" ]; then') < runner.index("cleanup-script")
     assert runner.index("cleanup-script") < runner.index("run_pyinfra_local.py") < runner.index("update-script")
 
@@ -181,10 +175,12 @@ def test_runner_skips_git_sync_in_ci_and_runs_it_outside() -> None:
         stubs.mkdir()
         home.mkdir()
         (home / "bin").mkdir()
-        (home / "bin" / "uv").write_text("#!/bin/sh\nexit 0\n")
+        (home / "bin" / "uv").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {directory}/uv.log\nexit 0\n")
         (home / "bin" / "uv").chmod(0o755)
         (stubs / "git").write_text("#!/bin/sh\nexit 42\n")
-        (stubs / "sudo").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {directory}/sudo.log\nexit 0\n")
+        (stubs / "sudo").write_text(
+            f'#!/bin/sh\nprintf \'%s\\n\' "$*" >> {directory}/sudo.log\ncase "$*" in git*) exit 42;; *) exit 0;; esac\n'
+        )
         (stubs / "cleanup-script").write_text("#!/bin/sh\nexit 0\n")
         (stubs / "update-script").write_text("#!/bin/sh\nexit 0\n")
         for stub in (stubs / "git", stubs / "sudo", stubs / "cleanup-script", stubs / "update-script"):
@@ -210,8 +206,10 @@ def test_runner_skips_git_sync_in_ci_and_runs_it_outside() -> None:
         assert not (ci_state / "running").exists()
         assert not (ci_state / "stopped-today").exists()
         sudo_log = Path(directory, "sudo.log").read_text()
-        assert sudo_log.count("-u") == 1
-        assert "run_pyinfra_local.py" in sudo_log
+        assert sudo_log.count("cleanup-script") == 1
+        assert sudo_log.count("update-script") == 1
+        assert "git" not in sudo_log
+        assert "run_pyinfra_local.py" in Path(directory, "uv.log").read_text()
 
         local_state = Path(directory) / "local-state"
         local_checkout = Path(directory) / "local-checkout" / ".git"
@@ -242,7 +240,7 @@ def test_runner_marks_a_signal_during_initial_git_sync_as_stopped_today() -> Non
         checkout.mkdir(parents=True)
         git_log = root / "git.log"
         (stubs / "git").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" > {git_log}\nsleep 10\n")
-        (stubs / "sudo").write_text("#!/bin/sh\nexit 0\n")
+        (stubs / "sudo").write_text('#!/bin/sh\nwhile [ "${1#-}" != "$1" ]; do shift; done\nshift\nexec "$@"\n')
         (home / "bin" / "uv").write_text("#!/bin/sh\nexit 0\n")
         for executable in (stubs / "git", stubs / "sudo", home / "bin" / "uv"):
             executable.chmod(0o755)
