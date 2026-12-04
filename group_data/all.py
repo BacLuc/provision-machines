@@ -263,8 +263,6 @@ nvm = {
 
 kubectl = {
     "enabled": True,
-    # renovate: datasource=github-releases depName=itaysk/kubectl-neat
-    "kubectl_neat_version": "2.0.4",
     # renovate: datasource=github-releases depName=robscott/kube-capacity
     "kubectl_capacity_version": "0.8.0",
     # renovate: datasource=github-releases depName=rajatjindal/kubectl-modify-secret
@@ -283,8 +281,8 @@ nvim = {
 lazygit = {
     "enabled": True,
     # renovate: datasource=github-releases depName=jesseduffield/lazygit
-    "lazygit_version": "0.66.3",
-    "lazygit_checksum": "a4f7a1038ce26ceea8f6ba6d5caedb4db2bd82d57e2fe69439d7ba4ef0eb9156",
+    "lazygit_version": "0.67.0",
+    "lazygit_checksum": "f4b6d081acecae677bb7aa9fce92cedfccc27a24ec40bc8873affe0557e3e38b",
 }
 
 syft = {

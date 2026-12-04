@@ -99,7 +99,7 @@ jetbrains = {
 }
 
 okular = {
-    "enabled": True,
+    "enabled": False,
 }
 
 zed = {
