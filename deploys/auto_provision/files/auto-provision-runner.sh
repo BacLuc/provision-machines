@@ -14,6 +14,12 @@ WEEK=$(date +%G-%V)
 TODAY=$(date +%F)
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 
+if [ "${AUTO_PROVISION_SELF:-}" != "running" ]; then
+    mkdir -p "$STATE_DIR"
+    cp "$0" "$STATE_DIR/runner.running"
+    AUTO_PROVISION_SELF=running exec sh "$STATE_DIR/runner.running"
+fi
+
 if [ -r /etc/auto-provision/env ]; then
     . /etc/auto-provision/env
 fi
