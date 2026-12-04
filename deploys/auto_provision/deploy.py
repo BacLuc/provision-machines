@@ -77,17 +77,10 @@ if auto_provision["enabled"]:
             _sudo=True,
             mode="755",
         )
-    files.template(
-        name="Install auto-provision sudoers rule",
-        src=f"{dirname_of(__file__)}/files/auto-provision.sudoers",
-        dest="/etc/sudoers.d/auto-provision",
-        **context,
-        _sudo=True,
-        mode="0440",
-    )
-    server.shell(
-        name="Validate auto-provision sudoers rule",
-        commands=["visudo -cf /etc/sudoers.d/auto-provision"],
+    files.file(
+        name="Remove stale auto-provision sudoers rule",
+        path="/etc/sudoers.d/auto-provision",
+        present=False,
         _sudo=True,
     )
     for filename in service_files:
