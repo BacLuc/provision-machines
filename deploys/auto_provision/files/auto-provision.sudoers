@@ -1,1 +1,1 @@
-{{ provision_user }} ALL=(root) NOPASSWD: ALL
+{{ provision_user }} ALL=(root) NOPASSWD: /usr/local/bin/auto-provision-runner

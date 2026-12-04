@@ -15,14 +15,14 @@ def test_deploy_uses_jinja_templates_and_disabled_cleanup() -> None:
 
     assert "files.template(" in deploy
     assert 'path=f"/etc/systemd/system/{filename}"' in deploy
-    assert 'running=False' in deploy
+    assert "running=False" in deploy
 
 
-def test_deploy_provisions_passwordless_sudo_for_the_runner() -> None:
+def test_deploy_provisions_passwordless_sudo_only_for_the_runner() -> None:
     deploy = (_DEPLOY / "deploy.py").read_text()
     sudoers = (_DEPLOY / "files" / "auto-provision.sudoers").read_text()
 
-    assert sudoers == "{{ provision_user }} ALL=(root) NOPASSWD: ALL\n"
+    assert sudoers == ("{{ provision_user }} ALL=(root) NOPASSWD: /usr/local/bin/auto-provision-runner\n")
     assert 'dest="/etc/sudoers.d/auto-provision"' in deploy
     assert 'mode="0440"' in deploy
     assert 'commands=["visudo -cf /etc/sudoers.d/auto-provision"]' in deploy
@@ -36,6 +36,27 @@ def test_deploy_provisions_passwordless_sudo_for_the_runner() -> None:
         assert result.returncode == 0
 
 
+def test_deploy_manages_a_root_owned_checkout_outside_ci() -> None:
+    deploy = (_DEPLOY / "deploy.py").read_text()
+
+    assert "f\"git clone {auto_provision['repo_url']} {context['checkout_dir']}\"" in deploy
+    assert "f\"chown -R root:root {context['checkout_dir']}\"" in deploy
+    assert 'name="Restrict auto-provision checkout to root"' in deploy
+    assert 'in_ci = auto_provision["ci_environment"] == "true"' in deploy
+    assert "if not in_ci:" in deploy
+
+
+def test_deploy_provisions_the_sudo_password_for_the_runner() -> None:
+    deploy = (_DEPLOY / "deploy.py").read_text()
+
+    assert 'auto_provision["sudo_password"] or os.environ.get("SUDO_PASSWORD") or ""' in deploy
+    assert 'path="/etc/auto-provision"' in deploy
+    assert 'dest="/etc/auto-provision/env"' in deploy
+    assert 'mode="600"' in deploy
+    assert "SUDO_PASSWORD={shlex.quote(sudo_password)}" in deploy
+    assert 'name="Remove auto-provision sudo password file"' in deploy
+
+
 def test_default_configuration_is_disabled_and_laptop_safe() -> None:
     configuration = (Path(__file__).parents[1] / "group_data" / "all.py").read_text()
 
@@ -44,6 +65,7 @@ def test_default_configuration_is_disabled_and_laptop_safe() -> None:
     values = configuration[start:end]
     assert '"enabled": False' in values
     assert '"ci_environment": ""' in values
+    assert '"repo_url"' in values
     assert ".local/var/auto-provision" in values
     assert ".local/var/provision-machines" in values
     assert '"on_calendar": "Sun *-*-* 12:00:00"' in values
@@ -64,7 +86,8 @@ def test_templates_configure_calendars_user_home_without_redundant_journald() ->
     notify_timer = (_DEPLOY / "files" / "auto-provision-notify.timer").read_text()
 
     assert "User={{ provision_user }}" in service
-    assert "Environment=HOME={{ home }}" in service
+    assert "ExecStart=/usr/bin/sudo -n /usr/local/bin/auto-provision-runner" in service
+    assert "Environment=HOME" not in service
     assert "Environment=CI={{ ci_environment }}" in service
     assert "StandardOutput=journal" not in service
     assert "StandardError=journal" not in service
@@ -79,13 +102,16 @@ def test_templates_configure_calendars_user_home_without_redundant_journald() ->
 def test_runner_has_order_locking_and_weekly_idempotency() -> None:
     runner = (_DEPLOY / "files" / "auto-provision-runner.sh").read_text()
 
-    assert 'flock -n 9 || exit 0' in runner
+    assert "flock -n 9 || exit 0" in runner
     assert '"$STATE_DIR/last-success-week"' in runner
-    assert "sudo -n /usr/local/bin/cleanup-script" in runner
-    assert '"$HOME/bin/uv" run scripts/run_pyinfra_local.py' in runner
-    assert "sudo -n /usr/local/bin/update-script" in runner
+    assert 'UV_BIN="$PROVISION_HOME/bin/uv"' in runner
+    assert ". /etc/auto-provision/env" in runner
+    assert "cleanup-script" in runner
+    assert '"$UV_BIN" run --locked scripts/run_pyinfra_local.py' in runner
+    assert 'sudo -u "$PROVISION_USER"' in runner
+    assert "update-script" in runner
     assert 'if [ "${CI:-}" != "true" ]; then' in runner
-    assert 'export XDG_RUNTIME_DIR="/run/user/$(id -u)"' in runner
+    assert 'export XDG_RUNTIME_DIR="/run/user/$(id -u)"' not in runner
     assert runner.index('if [ "${CI:-}" != "true" ]; then') < runner.index("cleanup-script")
     assert runner.index("cleanup-script") < runner.index("run_pyinfra_local.py") < runner.index("update-script")
 
@@ -118,7 +144,7 @@ def test_notifier_exports_the_user_bus_for_notify_send() -> None:
         capture = Path(directory) / "capture"
         notify_send = stubs / "notify-send"
         notify_send.write_text(
-            "#!/bin/sh\nprintf '%s\\n%s\\n' \"$XDG_RUNTIME_DIR\" \"$DBUS_SESSION_BUS_ADDRESS\" > \"$CAPTURE\"\n"
+            '#!/bin/sh\nprintf \'%s\\n%s\\n\' "$XDG_RUNTIME_DIR" "$DBUS_SESSION_BUS_ADDRESS" > "$CAPTURE"\n'
         )
         notify_send.chmod(0o755)
         script = notifier.replace('RUNTIME_DIR="/run/user/$USER_ID"', f'RUNTIME_DIR="{runtime}"')
@@ -154,13 +180,18 @@ def test_runner_skips_git_sync_in_ci_and_runs_it_outside() -> None:
         home = Path(directory) / "home"
         stubs.mkdir()
         home.mkdir()
-        (stubs / "git").write_text("#!/bin/sh\nexit 42\n")
-        (stubs / "sudo").write_text("#!/bin/sh\nexit 0\n")
         (home / "bin").mkdir()
         (home / "bin" / "uv").write_text("#!/bin/sh\nexit 0\n")
-        for stub in (stubs / "git", stubs / "sudo", home / "bin" / "uv"):
+        (home / "bin" / "uv").chmod(0o755)
+        (stubs / "git").write_text("#!/bin/sh\nexit 42\n")
+        (stubs / "sudo").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {directory}/sudo.log\nexit 0\n")
+        (stubs / "cleanup-script").write_text("#!/bin/sh\nexit 0\n")
+        (stubs / "update-script").write_text("#!/bin/sh\nexit 0\n")
+        for stub in (stubs / "git", stubs / "sudo", stubs / "cleanup-script", stubs / "update-script"):
             stub.chmod(0o755)
-        script = runner.replace("{{ branch }}", "main")
+        script = runner.replace("{{ branch }}", "main").replace(
+            'PROVISION_HOME="/home/{{ provision_user }}"', f'PROVISION_HOME="{home}"'
+        )
         env = {**os.environ, "HOME": str(home), "PATH": f"{stubs}:{os.environ['PATH']}"}
 
         ci_state = Path(directory) / "ci-state"
@@ -168,24 +199,30 @@ def test_runner_skips_git_sync_in_ci_and_runs_it_outside() -> None:
         ci_state.mkdir()
         ci_checkout.mkdir(parents=True)
         (ci_state / "stopped-today").write_text("1970-01-01")
-        ci_script = script.replace("{{ checkout_dir }}", str(ci_checkout.parent)).replace("{{ state_dir }}", str(ci_state))
+        ci_script = script.replace("{{ checkout_dir }}", str(ci_checkout.parent)).replace(
+            "{{ state_dir }}", str(ci_state)
+        )
         result = subprocess.run(["sh", "-c", ci_script], env={**env, "CI": "true"}, check=False)
         assert result.returncode == 0
-        assert (ci_state / "last-success-week").read_text().strip() == subprocess.check_output(["date", "+%G-%V"], text=True).strip()
+        assert (ci_state / "last-success-week").read_text().strip() == subprocess.check_output(
+            ["date", "+%G-%V"], text=True
+        ).strip()
         assert not (ci_state / "running").exists()
         assert not (ci_state / "stopped-today").exists()
-
-        (stubs / "sudo").write_text("#!/bin/sh\nexit 42\n")
-        (home / "bin" / "uv").write_text("#!/bin/sh\nexit 42\n")
-        result = subprocess.run(["sh", "-c", ci_script], env={**env, "CI": "true"}, check=False)
-        assert result.returncode == 0
+        sudo_log = Path(directory, "sudo.log").read_text()
+        assert sudo_log.count("-u") == 1
+        assert "run_pyinfra_local.py" in sudo_log
 
         local_state = Path(directory) / "local-state"
         local_checkout = Path(directory) / "local-checkout" / ".git"
         local_state.mkdir()
         local_checkout.mkdir(parents=True)
-        local_script = script.replace("{{ checkout_dir }}", str(local_checkout.parent)).replace("{{ state_dir }}", str(local_state))
-        result = subprocess.run(["sh", "-c", local_script], env={k: v for k, v in env.items() if k != "CI"}, check=False)
+        local_script = script.replace("{{ checkout_dir }}", str(local_checkout.parent)).replace(
+            "{{ state_dir }}", str(local_state)
+        )
+        result = subprocess.run(
+            ["sh", "-c", local_script], env={k: v for k, v in env.items() if k != "CI"}, check=False
+        )
         assert result.returncode == 42
         assert not (local_state / "running").exists()
 
@@ -204,9 +241,7 @@ def test_runner_marks_a_signal_during_initial_git_sync_as_stopped_today() -> Non
         state.mkdir()
         checkout.mkdir(parents=True)
         git_log = root / "git.log"
-        (stubs / "git").write_text(
-            f"#!/bin/sh\nprintf '%s\\n' \"$*\" > {git_log}\nsleep 10\n"
-        )
+        (stubs / "git").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" > {git_log}\nsleep 10\n")
         (stubs / "sudo").write_text("#!/bin/sh\nexit 0\n")
         (home / "bin" / "uv").write_text("#!/bin/sh\nexit 0\n")
         for executable in (stubs / "git", stubs / "sudo", home / "bin" / "uv"):
@@ -216,6 +251,7 @@ def test_runner_marks_a_signal_during_initial_git_sync_as_stopped_today() -> Non
             runner.replace("{{ checkout_dir }}", str(checkout.parent))
             .replace("{{ state_dir }}", str(state))
             .replace("{{ branch }}", "main")
+            .replace('PROVISION_HOME="/home/{{ provision_user }}"', f'PROVISION_HOME="{home}"')
         )
         process = subprocess.Popen(
             ["sh", "-c", script],
@@ -231,6 +267,8 @@ def test_runner_marks_a_signal_during_initial_git_sync_as_stopped_today() -> Non
         result = process.wait()
 
         assert result == 143
-        assert (state / "stopped-today").read_text().strip() == subprocess.check_output(["date", "+%F"], text=True).strip()
+        assert (state / "stopped-today").read_text().strip() == subprocess.check_output(
+            ["date", "+%F"], text=True
+        ).strip()
         assert not (state / "running").exists()
         assert "-C" in git_log.read_text()
