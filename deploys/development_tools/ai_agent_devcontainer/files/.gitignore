@@ -14,6 +14,8 @@
 !opencode.jsonc
 !start-ai-agent-devcontainer.sh
 !check-ai-agent-devcontainer.sh
+!check-ai-agent-devcontainer.service
+!check-ai-agent-devcontainer.timer
 !shell-ai-agent-devcontainer.sh
 !init-home.sh
 !/opencode/cli.json
