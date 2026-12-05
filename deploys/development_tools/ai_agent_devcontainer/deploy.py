@@ -2,7 +2,7 @@ import os
 
 from pyinfra import host, local
 from pyinfra.facts.files import Directory
-from pyinfra.operations import files, server
+from pyinfra.operations import files, server, systemd
 
 from operations.filesystem import DEPLOYS_DIR
 from operations.user import get_user_name
@@ -54,4 +54,48 @@ if host.data.ai_agent_devcontainer["enabled"]:
         user=user_name,
         group=user_name,
         mode="775",
+    )
+
+    files.put(
+        name="Copy devcontainer check script",
+        src=os.path.join(files_dir, "check-ai-agent-devcontainer.sh"),
+        dest=f"/home/{user_name}/bin/check-ai-agent-devcontainer",
+        user=user_name,
+        group=user_name,
+        mode="775",
+    )
+
+    files.directory(
+        name="Ensure systemd user config directory exists",
+        path=f"/home/{user_name}/.config/systemd/user",
+        user=user_name,
+        group=user_name,
+        mode="755",
+    )
+
+    files.put(
+        name="Copy check-ai-agent-devcontainer service",
+        src=os.path.join(files_dir, "check-ai-agent-devcontainer.service"),
+        dest=f"/home/{user_name}/.config/systemd/user/check-ai-agent-devcontainer.service",
+        user=user_name,
+        group=user_name,
+        mode="644",
+    )
+
+    files.put(
+        name="Copy check-ai-agent-devcontainer timer",
+        src=os.path.join(files_dir, "check-ai-agent-devcontainer.timer"),
+        dest=f"/home/{user_name}/.config/systemd/user/check-ai-agent-devcontainer.timer",
+        user=user_name,
+        group=user_name,
+        mode="644",
+    )
+
+    systemd.service(
+        name="Enable and start check-ai-agent-devcontainer timer",
+        service="check-ai-agent-devcontainer.timer",
+        user_mode=True,
+        daemon_reload=True,
+        enabled=True,
+        running=True,
     )
