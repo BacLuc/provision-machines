@@ -49,7 +49,7 @@ if t3_code["enabled"]:
 
     app_image_changed = files.download(
         name="Download T3 Code AppImage from pingdotgg/t3code",
-        src=f"https://github.com/pingdotgg/t3code/releases/download/v{version}/T3-Code-{version}-x86_64.AppImage",
+        src=f"https://github.com/pingdotgg/t3code/releases/download/v{version}/T3-Code-x86_64.AppImage",
         dest=app_image,
         user=user,
         group=user,
