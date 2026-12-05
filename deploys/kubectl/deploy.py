@@ -163,7 +163,7 @@ complete -F __start_kubectl k
     # renovate: datasource=github-releases depName=databus23/helm-diff
     helm_diff_version = "3.15.16"
     helm_diff_path = f"/home/{user}/.local/share/helm/plugins/helm-diff/bin/diff"
-    helm_diff_checksum = "4da871edfeec5d4ca0ed8fe8fb1e4f3cd4d9dde41700461ed72f027169e2c1a8"
+    helm_diff_checksum = "fdf688e777e203138aff719137ef5e07fd77cd2a155ea0ef28e78094555f67bf"
 
     if host.get_fact(Sha256File, helm_diff_path) != helm_diff_checksum:
         server.shell(
