@@ -75,7 +75,7 @@ def run_launcher(
     if wait_timeout:
         env["DEVCONTAINER_WAIT_TIMEOUT"] = wait_timeout
     if curl_mode == "timeout":
-        (fake_bin / "curl").write_text('#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$CURL_LOG"\n/usr/bin/sleep 0.8\nexit 1\n')
+        (fake_bin / "curl").write_text('#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$CURL_LOG"\n/usr/bin/sleep 0.1\nexit 1\n')
     return subprocess.run([str(LAUNCHER)], cwd=tmp_path, env=env, text=True, capture_output=True, timeout=8)
 
 
