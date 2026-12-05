@@ -7,7 +7,7 @@ github_cli = host.data.github_cli
 if github_cli["enabled"]:
     # renovate: datasource=github-releases depName=cli/cli
     gh_version = "2.106.1"
-    gh_checksum = "8b9e0e460b7373a42296b83d2683b12af7f2c6e0c7007d01252fc066acbf83cb"
+    gh_checksum = "d7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c"
 
     github_release_binary(
         url=f"https://github.com/cli/cli/releases/download/v{gh_version}/gh_{gh_version}_linux_amd64.tar.gz",
