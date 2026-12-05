@@ -5,6 +5,8 @@ from pathlib import Path
 FILES = Path(__file__).parents[1] / "deploys/development_tools/ai_agent_devcontainer/files"
 CHECK = FILES / "check-ai-agent-devcontainer.sh"
 INPUTS = ("Dockerfile", "compose.yml", "devcontainer.json", "init-home.sh")
+SERVICE = FILES / "check-ai-agent-devcontainer.service"
+TIMER = FILES / "check-ai-agent-devcontainer.timer"
 
 
 def setup(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -72,3 +74,16 @@ def test_dockerfile_change_triggers_rebuild(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert "build" in log.read_text()
     assert fingerprint.read_text() != before
+
+
+def test_systemd_units_and_stable_image() -> None:
+    service = SERVICE.read_text()
+    timer = TIMER.read_text()
+    compose = (FILES / "compose.yml").read_text()
+    assert "Type=oneshot" in service
+    assert "WorkingDirectory=%h" in service
+    assert "ExecStart=%h/bin/check-ai-agent-devcontainer" in service
+    assert "OnActiveSec=5min" in timer
+    assert "OnUnitActiveSec=1h" in timer
+    assert "WantedBy=timers.target" in timer
+    assert "image: ai-agent-devcontainer" in compose
