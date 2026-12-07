@@ -120,18 +120,19 @@ jobs:
       - name: "disable unrelated user systemd deploy"
         run: |
           printf 'jetbrains = {"enabled": False}\n' > group_data/local.py
-      - name: "stop user manager"
+      - name: "create user without systemd manager"
         run: |
-          sudo systemctl stop "user@$(id -u).service"
-          test ! -e /run/user/$(id -u)/systemd
+          sudo useradd -m -s /bin/bash issue514
+          sudo usermod -aG docker issue514
+          test ! -e /run/user/$(id -u issue514)/systemd
       - name: "verify skipped timer installation"
         run: |
           set -o pipefail
-          uv sync --frozen
-          uv run scripts/run_pyinfra_local.py 2>&1 | tee /tmp/skip.log
+          sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'uv sync --frozen'
+          sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'uv run scripts/run_pyinfra_local.py' 2>&1 | tee /tmp/skip.log
           grep -F "Skipping ai-agent-devcontainer systemd user timer: user systemd manager is unavailable" /tmp/skip.log
-          test ! -e "$HOME/.config/systemd/user/ai-agent-devcontainer-check.service"
-          test ! -e "$HOME/.config/systemd/user/ai-agent-devcontainer-check.timer"
+          test ! -e "/home/issue514/.config/systemd/user/ai-agent-devcontainer-check.service"
+          test ! -e "/home/issue514/.config/systemd/user/ai-agent-devcontainer-check.timer"
       - name: "restore user manager"
         if: always()
-        run: sudo systemctl start "user@$(id -u).service" || true
+        run: sudo userdel -r issue514 || true
