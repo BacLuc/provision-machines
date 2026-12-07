@@ -124,6 +124,7 @@ jobs:
         run: |
           sudo useradd -m -s /bin/bash issue514
           sudo usermod -aG docker issue514
+          echo 'issue514 ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/issue514 >/dev/null
           sudo mkdir -p /home/issue514/projects
           sudo cp -a "$GITHUB_WORKSPACE" /home/issue514/projects/provision-machines
           sudo chown -R issue514:issue514 /home/issue514/projects/provision-machines
