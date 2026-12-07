@@ -124,12 +124,15 @@ jobs:
         run: |
           sudo useradd -m -s /bin/bash issue514
           sudo usermod -aG docker issue514
+          sudo mkdir -p /home/issue514/projects
+          sudo cp -a "$GITHUB_WORKSPACE" /home/issue514/projects/provision-machines
+          sudo chown -R issue514:issue514 /home/issue514/projects/provision-machines
           test ! -e /run/user/$(id -u issue514)/systemd
       - name: "verify skipped timer installation"
         run: |
           set -o pipefail
-          sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'uv sync --frozen'
-          sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'uv run scripts/run_pyinfra_local.py' 2>&1 | tee /tmp/skip.log
+          sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'cd ~/projects/provision-machines && uv sync --frozen'
+          sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'cd ~/projects/provision-machines && uv run scripts/run_pyinfra_local.py' 2>&1 | tee /tmp/skip.log
           grep -F "Skipping ai-agent-devcontainer systemd user timer: user systemd manager is unavailable" /tmp/skip.log
           test ! -e "/home/issue514/.config/systemd/user/ai-agent-devcontainer-check.service"
           test ! -e "/home/issue514/.config/systemd/user/ai-agent-devcontainer-check.timer"
