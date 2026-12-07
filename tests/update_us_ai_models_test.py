@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 
+import pytest
+
 _SCRIPT = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "scripts",
@@ -246,3 +248,26 @@ def test_update_config_preserves_legacy_v1_config(tmp_path: Path) -> None:
     assert "settings" not in provider
     assert config["provider"]["other"] == {"npm": "@ai-sdk/other", "name": "Other"}
     assert config["theme"] == {"name": "opencode"}
+
+
+def test_update_config_refuses_comment_masked_provider(tmp_path: Path) -> None:
+    target = tmp_path / "config.jsonc"
+    original = (
+        "{\n"
+        '  // "provider": {"commented": true}\n'
+        '  "theme": {"name": "opencode"},\n'
+        '  "provider": {\n'
+        '    "vshn-us-ai": {\n'
+        '      "npm": "@ai-sdk/openai-compatible",\n'
+        '      "name": "VSHN US AI",\n'
+        '      "models": {"old/model": {"name": "Old"}},\n'
+        "    },\n"
+        "  },\n"
+        "}\n"
+    )
+    target.write_text(original)
+
+    with pytest.raises(SystemExit):
+        mod.update_config([{"id": "byusage.example/model", "name": "Model"}], config_path=target)
+
+    assert target.read_text() == original
