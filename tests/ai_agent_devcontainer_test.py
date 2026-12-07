@@ -1,3 +1,4 @@
+import ast
 import os
 import subprocess
 from pathlib import Path
@@ -5,8 +6,8 @@ from pathlib import Path
 FILES = Path(__file__).parents[1] / "deploys/development_tools/ai_agent_devcontainer/files"
 CHECK = FILES / "check-ai-agent-devcontainer.sh"
 INPUTS = ("Dockerfile", "compose.yml", "devcontainer.json", "init-home.sh")
-SERVICE = FILES / "check-ai-agent-devcontainer.service"
-TIMER = FILES / "check-ai-agent-devcontainer.timer"
+SERVICE = FILES / "ai-agent-devcontainer-check.service"
+TIMER = FILES / "ai-agent-devcontainer-check.timer"
 
 
 def setup(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -82,8 +83,43 @@ def test_systemd_units_and_stable_image() -> None:
     compose = (FILES / "compose.yml").read_text()
     assert "Type=oneshot" in service
     assert "WorkingDirectory=%h" in service
+    assert "TimeoutStartSec=0" in service
     assert "ExecStart=%h/bin/check-ai-agent-devcontainer" in service
-    assert "OnActiveSec=5min" in timer
-    assert "OnUnitActiveSec=1h" in timer
+    assert "OnCalendar=*-*-* 06:00:00" in timer
+    assert "RandomizedDelaySec=3600" in timer
+    assert "Persistent=true" in timer
     assert "WantedBy=timers.target" in timer
     assert "image: ai-agent-devcontainer" in compose
+
+
+def test_deploy_gates_user_systemd_configuration() -> None:
+    deploy = ast.parse(
+        (Path(__file__).parents[1] / "deploys/development_tools/ai_agent_devcontainer/deploy.py").read_text()
+    )
+    gated_if = next(
+        node
+        for node in ast.walk(deploy)
+        if isinstance(node, ast.If) and "user_systemd_available" in ast.unparse(node.test)
+    )
+    systemd_call = next(
+        node
+        for node in ast.walk(gated_if)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "service"
+        and any(keyword.arg == "user_mode" and ast.literal_eval(keyword.value) is True for keyword in node.keywords)
+    )
+    assert isinstance(systemd_call.func, ast.Attribute)
+    assert isinstance(systemd_call.func.value, ast.Name)
+    assert systemd_call.func.value.id == "systemd"
+    destinations = [
+        ast.unparse(keyword)
+        for node in ast.walk(gated_if)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "put"
+        for keyword in node.keywords
+        if keyword.arg == "dest"
+    ]
+    assert destinations
+    assert all(".config/systemd/user" in destination for destination in destinations)
