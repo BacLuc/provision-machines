@@ -132,6 +132,7 @@ jobs:
       - name: "verify skipped timer installation"
         run: |
           set -o pipefail
+          sudo apt-get update
           sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'cd ~/projects/provision-machines && uv sync --frozen'
           sudo -u issue514 -H env PATH="$PATH" UV_CACHE_DIR=/tmp/uv-cache-issue514 bash -lc 'cd ~/projects/provision-machines && uv run scripts/run_pyinfra_local.py' 2>&1 | tee /tmp/skip.log
           grep -F "Skipping ai-agent-devcontainer systemd user timer: user systemd manager is unavailable" /tmp/skip.log
