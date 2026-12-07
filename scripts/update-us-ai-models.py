@@ -389,6 +389,15 @@ def update_config(models, config_path):
         separator = "\n" if original[:close].rstrip().endswith(",") else ",\n"
         original = original[:close] + separator + body + "\n" + original[close:]
 
+    try:
+        patched = json.loads(normalize_jsonc(original))
+    except json.JSONDecodeError as e:
+        print(f"Refusing to write {config_path}: patched config does not parse: {e}", file=sys.stderr)
+        sys.exit(1)
+    if patched.get("provider", {}).get(PROVIDER_NAME, {}).get("models") != sorted_models:
+        print(f"Refusing to write {config_path}: patched config does not contain the intended models", file=sys.stderr)
+        sys.exit(1)
+
     with open(config_path, "w") as f:
         f.write(original)
 

@@ -1,12 +1,11 @@
 import ast
-import importlib.util
-import json
 import os
 import subprocess
 import time
 from pathlib import Path
 
 FILES = Path(__file__).parents[1] / "deploys/development_tools/ai_agent_devcontainer/files"
+LAUNCHER = FILES / "start-ai-agent-devcontainer.sh"
 CHECK = FILES / "check-ai-agent-devcontainer.sh"
 INPUTS = ("Dockerfile", "compose.yml", "devcontainer.json", "init-home.sh")
 SERVICE = FILES / "ai-agent-devcontainer-check.service"
@@ -50,13 +49,6 @@ def run_check(tmp_path: Path, home: Path, bin_dir: Path, log: Path) -> subproces
     }
     return subprocess.run(["bash", str(CHECK)], env=env, cwd=tmp_path, text=True, capture_output=True, timeout=10)
 
-_SCRIPT = Path(__file__).parents[1] / "scripts/update-us-ai-models.py"
-_spec = importlib.util.spec_from_file_location("update_us_ai_models", _SCRIPT)
-assert _spec is not None
-assert _spec.loader is not None
-mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(mod)
-
 
 def run_launcher(
     tmp_path: Path,
@@ -69,8 +61,13 @@ def run_launcher(
 ) -> subprocess.CompletedProcess[str]:
     config_dir = tmp_path / "projects/provision-machines/deploys/development_tools/ai_agent_devcontainer/files"
     config_dir.mkdir(parents=True)
-    for name in INPUTS:
-        (config_dir / name).write_text((FILES / name).read_text())
+    for name in ("check-ai-agent-devcontainer.sh", *INPUTS):
+        target = config_dir / name
+        if name == "check-ai-agent-devcontainer.sh":
+            target.write_text((FILES / name).read_text())
+            target.chmod(0o755)
+        else:
+            target.write_text((FILES / name).read_text())
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     (fake_bin / "docker").write_text(
@@ -139,6 +136,7 @@ def run_launcher(
         (fake_bin / "curl").write_text('#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$CURL_LOG"\n/usr/bin/sleep 0.1\nexit 1\n')
     return subprocess.run([str(LAUNCHER)], cwd=tmp_path, env=env, text=True, capture_output=True, timeout=8)
 
+
 def test_first_run_builds_and_writes_fingerprint(tmp_path: Path) -> None:
     home, bin_dir, log = setup(tmp_path)
     result = run_check(tmp_path, home, bin_dir, log)
@@ -202,7 +200,7 @@ def test_systemd_units_and_stable_image() -> None:
     assert "WorkingDirectory=%h" in service
     assert "TimeoutStartSec=0" in service
     assert "ExecStart=%h/bin/check-ai-agent-devcontainer" in service
-    assert "OnCalendar=*-*-* 06:00:00" in timer
+    assert "OnCalendar=hourly" in timer
     assert "RandomizedDelaySec=3600" in timer
     assert "Persistent=true" in timer
     assert "WantedBy=timers.target" in timer
