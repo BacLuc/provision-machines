@@ -119,7 +119,7 @@ jobs:
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
       - name: "disable unrelated user systemd deploy"
         run: |
-          printf 'jetbrains = {"enabled": False}\n' > group_data/local.py
+          printf 'jetbrains = {"enabled": False}\nzed = {"enabled": False}\n' > group_data/local.py
       - name: "create user without systemd manager"
         run: |
           sudo useradd -m -s /bin/bash issue514
