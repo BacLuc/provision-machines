@@ -118,7 +118,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
       - name: "disable unrelated user systemd deploy"
-        run: printf 'jetbrains = {"enabled": False}\n' > group_data/local.py
+        run: |
+          printf 'jetbrains = {"enabled": False}\n' > group_data/local.py
       - name: "stop user manager"
         run: |
           sudo systemctl stop "user@$(id -u).service"
