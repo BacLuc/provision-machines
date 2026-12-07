@@ -2,6 +2,7 @@ import os
 
 from pyinfra import host, local
 from pyinfra.facts.files import Directory
+from pyinfra.facts.server import Command
 from pyinfra.operations import files, server, systemd
 
 from operations.filesystem import DEPLOYS_DIR
@@ -14,6 +15,14 @@ if host.data.ai_agent_devcontainer["enabled"]:
     files_dir = os.path.join(deploy_dir, "files")
 
     local.include(f"{DEPLOYS_DIR}/development_tools/devcontainer_cli/deploy.py")
+
+    systemd_user_manager_available = (
+        host.get_fact(
+            Command,
+            "systemctl --user show --no-pager >/dev/null 2>&1 && printf available || true",
+        )
+        or ""
+    ).strip() == "available"
 
     server.shell(
         name="Create ai-agent-devcontainer-home docker volume",
@@ -65,37 +74,38 @@ if host.data.ai_agent_devcontainer["enabled"]:
         mode="775",
     )
 
-    files.directory(
-        name="Ensure systemd user config directory exists",
-        path=f"/home/{user_name}/.config/systemd/user",
-        user=user_name,
-        group=user_name,
-        mode="755",
-    )
+    if systemd_user_manager_available:
+        files.directory(
+            name="Ensure systemd user config directory exists",
+            path=f"/home/{user_name}/.config/systemd/user",
+            user=user_name,
+            group=user_name,
+            mode="755",
+        )
 
-    files.put(
-        name="Copy check-ai-agent-devcontainer service",
-        src=os.path.join(files_dir, "check-ai-agent-devcontainer.service"),
-        dest=f"/home/{user_name}/.config/systemd/user/check-ai-agent-devcontainer.service",
-        user=user_name,
-        group=user_name,
-        mode="644",
-    )
+        files.put(
+            name="Copy check-ai-agent-devcontainer service",
+            src=os.path.join(files_dir, "check-ai-agent-devcontainer.service"),
+            dest=f"/home/{user_name}/.config/systemd/user/check-ai-agent-devcontainer.service",
+            user=user_name,
+            group=user_name,
+            mode="644",
+        )
 
-    files.put(
-        name="Copy check-ai-agent-devcontainer timer",
-        src=os.path.join(files_dir, "check-ai-agent-devcontainer.timer"),
-        dest=f"/home/{user_name}/.config/systemd/user/check-ai-agent-devcontainer.timer",
-        user=user_name,
-        group=user_name,
-        mode="644",
-    )
+        files.put(
+            name="Copy check-ai-agent-devcontainer timer",
+            src=os.path.join(files_dir, "check-ai-agent-devcontainer.timer"),
+            dest=f"/home/{user_name}/.config/systemd/user/check-ai-agent-devcontainer.timer",
+            user=user_name,
+            group=user_name,
+            mode="644",
+        )
 
-    systemd.service(
-        name="Enable and start check-ai-agent-devcontainer timer",
-        service="check-ai-agent-devcontainer.timer",
-        user_mode=True,
-        daemon_reload=True,
-        enabled=True,
-        running=True,
-    )
+        systemd.service(
+            name="Enable and start check-ai-agent-devcontainer timer",
+            service="check-ai-agent-devcontainer.timer",
+            user_mode=True,
+            daemon_reload=True,
+            enabled=True,
+            running=True,
+        )
