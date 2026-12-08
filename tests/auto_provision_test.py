@@ -47,6 +47,8 @@ def test_deploy_provisions_the_sudo_password_for_the_runner() -> None:
     assert 'dest="/etc/auto-provision/env"' in deploy
     assert 'mode="600"' in deploy
     assert "SUDO_PASSWORD={shlex.quote(sudo_password)}" in deploy
+    assert "if sudo_password:" not in deploy
+    assert deploy.count('dest="/etc/auto-provision/env"') == 1
     assert 'name="Remove auto-provision sudo password file"' in deploy
 
 
@@ -103,6 +105,9 @@ def test_runner_has_order_locking_and_weekly_idempotency() -> None:
     assert "cleanup-script" in runner
     assert '"$UV_BIN" run --locked scripts/run_pyinfra_local.py' in runner
     assert 'sudo -S -p ""' in runner
+    assert 'sudo -S -p "" -v' in runner
+    assert runner.index('sudo -S -p "" -v') < runner.index('if [ "${CI:-}" != "true" ]; then')
+    assert runner.index('sudo -S -p "" -v') < runner.index("cleanup-script")
     assert "update-script" in runner
     assert 'if [ "${CI:-}" != "true" ]; then' in runner
     assert 'export XDG_RUNTIME_DIR="/run/user/$(id -u)"' in runner
@@ -231,6 +236,46 @@ def test_runner_skips_git_sync_in_ci_and_runs_it_outside() -> None:
         assert not (local_state / "running").exists()
 
 
+def test_runner_fails_fast_when_sudo_cannot_authenticate() -> None:
+    runner = (_DEPLOY / "files" / "auto-provision-runner.sh").read_text()
+
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        stubs = root / "stubs"
+        state = root / "state"
+        checkout = root / "checkout" / ".git"
+        stubs.mkdir()
+        state.mkdir()
+        checkout.mkdir(parents=True)
+        sudo_log = root / "sudo.log"
+        (stubs / "sudo").write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$*" >> {sudo_log}\nexit 1\n')
+        (stubs / "sudo").chmod(0o755)
+
+        script = (
+            runner.replace("{{ checkout_dir }}", str(checkout.parent))
+            .replace("{{ state_dir }}", str(state))
+            .replace("{{ branch }}", "main")
+        )
+        script_path = root / "runner.sh"
+        script_path.write_text(script)
+        result = subprocess.run(
+            ["sh", str(script_path)],
+            env={
+                key: value
+                for key, value in {**os.environ, "HOME": directory, "PATH": f"{stubs}:{os.environ['PATH']}"}.items()
+                if key != "CI"
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        assert result.returncode == 1
+        assert "sudo authentication failed" in result.stderr
+        assert "-v" in sudo_log.read_text().split()
+        assert not (state / "running").exists()
+
+
 def test_runner_marks_a_signal_during_initial_git_sync_as_stopped_today() -> None:
     runner = (_DEPLOY / "files" / "auto-provision-runner.sh").read_text()
 
@@ -246,7 +291,10 @@ def test_runner_marks_a_signal_during_initial_git_sync_as_stopped_today() -> Non
         checkout.mkdir(parents=True)
         git_log = root / "git.log"
         (stubs / "git").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" > {git_log}\nsleep 10\n")
-        (stubs / "sudo").write_text('#!/bin/sh\nwhile [ "${1#-}" != "$1" ]; do shift; done\nshift\nexec "$@"\n')
+        (stubs / "sudo").write_text(
+            '#!/bin/sh\nfor last_arg; do :; done\nif [ "$last_arg" = "-v" ]; then exit 0; fi\n'
+            'while [ "${1#-}" != "$1" ]; do shift; done\nshift\nexec "$@"\n'
+        )
         (home / "bin" / "uv").write_text("#!/bin/sh\nexit 0\n")
         for executable in (stubs / "git", stubs / "sudo", home / "bin" / "uv"):
             executable.chmod(0o755)

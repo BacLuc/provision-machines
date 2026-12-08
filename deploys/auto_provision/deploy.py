@@ -42,20 +42,19 @@ if auto_provision["enabled"]:
         mode="755",
     )
     sudo_password = auto_provision["sudo_password"] or os.environ.get("SUDO_PASSWORD") or ""
-    if sudo_password:
-        files.directory(
-            name="Create auto-provision config directory",
-            path="/etc/auto-provision",
-            mode="755",
-            _sudo=True,
-        )
-        files.put(
-            name="Provision auto-provision sudo password file",
-            src=io.StringIO(f"SUDO_PASSWORD={shlex.quote(sudo_password)}\n"),
-            dest="/etc/auto-provision/env",
-            mode="600",
-            _sudo=True,
-        )
+    files.directory(
+        name="Create auto-provision config directory",
+        path="/etc/auto-provision",
+        mode="755",
+        _sudo=True,
+    )
+    files.put(
+        name="Provision auto-provision sudo password file",
+        src=io.StringIO(f"SUDO_PASSWORD={shlex.quote(sudo_password)}\n"),
+        dest="/etc/auto-provision/env",
+        mode="600",
+        _sudo=True,
+    )
     if not in_ci:
         server.shell(
             name="Clone auto-provision checkout",
