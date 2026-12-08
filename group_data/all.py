@@ -167,7 +167,7 @@ firefox_taskbar_tabs = {
             "name": "Customer Service Board",
             "url": "https://vshnticket.atlassian.net/jira/software/c/projects/VSHNOPS/boards/95?quickFilter=660",
             "tab_id": "35699144-8592-4b92-8806-4a651d52b1f4",
-            "keywords": ["customer board", "cs board", "CS Board"],
+            "keywords": ["customer board", "cs board", "CS Board", "customer", "cs", "service board", "board"],
         },
         "confluence": {
             "enabled": False,
@@ -194,6 +194,24 @@ firefox_taskbar_tabs = {
             "url": "https://vshn.chat",
             "tab_id": "0f35f5e3-a0da-454d-a334-e319bea4ed4d",
         },
+        "github": {
+            "enabled": False,
+            "name": "GitHub",
+            "url": "https://github.com/",
+            "tab_id": "cb08b72e-f725-4922-9d98-71ec3c2e741c",
+        },
+        "google-meet": {
+            "enabled": False,
+            "name": "Google Meet",
+            "url": "https://meet.google.com/",
+            "tab_id": "d993bcb9-751f-4add-9194-ddcab64bf700",
+        },
+        "allquiet": {
+            "enabled": False,
+            "name": "AllQuiet",
+            "url": "https://allquiet.eu/app",
+            "tab_id": "b119239c-fbd1-45ee-8350-1a89bf262460",
+        },
     },
 }
 
@@ -214,8 +232,8 @@ fzf = {
 git_lfs = {
     "enabled": True,
     # renovate: datasource=github-releases depName=git-lfs/git-lfs
-    "git_lfs_version": "3.7.1",
-    "git_lfs_checksum": "6b92b05c4588b4a5373b2b4102dbb302757d8ec6671da67cf9e4f9ccb01cd349",
+    "git_lfs_version": "3.8.1",
+    "git_lfs_checksum": "8bf08ae98ff83773430ce8f45b9156dcf7699ee1de65ae4a388e746e9dd7597c",
 }
 
 github_cli = {
@@ -235,8 +253,6 @@ nvm = {
 
 kubectl = {
     "enabled": True,
-    # renovate: datasource=github-releases depName=itaysk/kubectl-neat
-    "kubectl_neat_version": "2.0.4",
     # renovate: datasource=github-releases depName=robscott/kube-capacity
     "kubectl_capacity_version": "0.8.0",
     # renovate: datasource=github-releases depName=rajatjindal/kubectl-modify-secret
@@ -255,8 +271,8 @@ nvim = {
 lazygit = {
     "enabled": True,
     # renovate: datasource=github-releases depName=jesseduffield/lazygit
-    "lazygit_version": "0.65.1",
-    "lazygit_checksum": "971bc18be3ddd75f67462016eeda9bc5581644f90e5e961ec11b450ef60be894",
+    "lazygit_version": "0.67.0",
+    "lazygit_checksum": "f4b6d081acecae677bb7aa9fce92cedfccc27a24ec40bc8873affe0557e3e38b",
 }
 
 syft = {

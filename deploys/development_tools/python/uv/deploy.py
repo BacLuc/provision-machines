@@ -3,9 +3,9 @@ from pyinfra import host
 from operations.github_release_binary import github_release_binary
 
 # renovate: datasource=github-releases depName=astral-sh/uv
-python_uv_version = "0.12.18"
-python_uv_checksum = "b97ae0e1ed3661fcd0c446cc59d81f5720c24d35627b21814a7581fb67eba673"
-python_uvx_checksum = "1fcf2b8daffc8971e3d46e348d47cb76a453cf6488d3db5322cbdbeb41bee93e"
+python_uv_version = "0.13.10"
+python_uv_checksum = "bfe31619b549d39d9031cb2cadc5a95d1258efcad746628a3a6212da4ae5dfbf"
+python_uvx_checksum = "844e0e7d7fc19c187ba4e23b256c1b9ae1e72ce02974e719979906d6fe0a76ad"
 
 enabled = host.data.python["uv"]["enabled"]
 

@@ -161,9 +161,9 @@ complete -F __start_kubectl k
         )
 
     # renovate: datasource=github-releases depName=databus23/helm-diff
-    helm_diff_version = "3.15.11"
+    helm_diff_version = "3.15.15"
     helm_diff_path = f"/home/{user}/.local/share/helm/plugins/helm-diff/bin/diff"
-    helm_diff_checksum = "61ea49ed3ec36b8ca0e005f68220fcd236f58475ce87731c49762e1d14111739"
+    helm_diff_checksum = "4da871edfeec5d4ca0ed8fe8fb1e4f3cd4d9dde41700461ed72f027169e2c1a8"
 
     if host.get_fact(Sha256File, helm_diff_path) != helm_diff_checksum:
         server.shell(
@@ -174,10 +174,14 @@ complete -F __start_kubectl k
             ],
         )
 
+    # renovate: datasource=github-releases depName=itaysk/kubectl-neat
+    kubectl_neat_version = "2.0.4"
+    kubectl_neat_checksum = "8dc3086fa8e7f5390f35a0b257566af478575ae3cc0d5b4614fbebbee5f35352"
+
     github_release_binary(
-        url=f"https://github.com/itaysk/kubectl-neat/releases/download/v{kubectl['kubectl_neat_version']}/kubectl-neat_linux_amd64.tar.gz",
+        url=f"https://github.com/itaysk/kubectl-neat/releases/download/v{kubectl_neat_version}/kubectl-neat_linux_amd64.tar.gz",
         binary_name="kubectl-neat",
-        checksum="8dc3086fa8e7f5390f35a0b257566af478575ae3cc0d5b4614fbebbee5f35352",
+        checksum=kubectl_neat_checksum,
     )
 
     github_release_binary(
