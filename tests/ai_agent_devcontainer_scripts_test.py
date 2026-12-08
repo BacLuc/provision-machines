@@ -466,7 +466,7 @@ def test_open_url_is_controlled_by_a_single_setting_variable() -> None:
 
 
 def test_gh_wrapper_is_not_duplicated_and_comes_from_one_pinned_source() -> None:
-    assert not (FILES / "gh-cli-wrapper.py").exists()
+    assert not list(FILES.glob("*gh*wrapper*"))
     dockerfile = (FILES / "Dockerfile").read_text()
     pinned = "https://raw.githubusercontent.com/bacluc-agent/agent-runner/2def6d1781adbbf87f3428c2931447404fed86cd/scripts/gh_cli_wrapper.py"
     sources = re.findall(
