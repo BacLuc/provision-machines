@@ -31,15 +31,22 @@ auto_provision = {
 }
 ```
 
-The deploy installs no sudoers rule. The systemd unit runs the root-owned
-`/usr/local/bin/auto-provision-runner` as the provisioning user with the sudo credentials from the
-root-owned `600` `/etc/auto-provision/env`, which the deploy writes from
-`auto_provision["sudo_password"]` or the `SUDO_PASSWORD` environment it was invoked with. The
-runner authenticates `sudo` with that password for the git sync of the root-owned checkout and for
-the cleanup and update scripts, and runs the pyinfra deploy as the provisioning user, so files in
-the home directory keep their ownership. The uv venv lives in the user-owned state directory,
-outside the checkout. The deploy clones the checkout from `repo_url` and chowns it to root, so only
-root can edit the code that the scheduled run executes.
+The deploy installs no sudoers rule and grants no sudo rights: the provisioning user must
+already be able to use sudo, on Ubuntu by being in the `sudo` group. The systemd unit runs the
+root-owned `/usr/local/bin/auto-provision-runner` as the provisioning user with the sudo
+credentials from the root-owned `600` `/etc/auto-provision/env`, which the deploy writes from
+`auto_provision["sudo_password"]` or the `SUDO_PASSWORD` environment it was invoked with.
+
+Every deploy rewrites `/etc/auto-provision/env`, so a deploy without a password clears a
+previously stored one: on machines where sudo asks for a password, set
+`auto_provision["sudo_password"]` in `group_data/local.py` or export `SUDO_PASSWORD`, and leave
+it empty only for passwordless sudo. The runner checks the sudo authentication first and exits
+with a message in `journalctl -u auto-provision.service` if it fails. It authenticates `sudo`
+with that password for the git sync of the root-owned checkout and for the cleanup and update
+scripts, and runs the pyinfra deploy as the provisioning user, so files in the home directory
+keep their ownership. The uv venv lives in the user-owned state directory, outside the
+checkout. The deploy clones the checkout from `repo_url` and chowns it to root, so only root can
+edit the code that the scheduled run executes.
 
 The default schedule is Sundays at 12:00 with a notification two hours earlier at 10:00.
 Provisioning only runs on AC power, and a missed weekly run is not caught up later. To stop

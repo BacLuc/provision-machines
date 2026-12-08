@@ -51,6 +51,11 @@ if [ ! -d "$CHECKOUT_DIR/.git" ]; then
     exit 1
 fi
 
+if ! printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p "" -v; then
+    printf '%s\n' "sudo authentication failed for $(id -un): the user needs sudo rights and SUDO_PASSWORD must be its password" >&2
+    exit 1
+fi
+
 if [ "${CI:-}" != "true" ]; then
     printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p "" git -C "$CHECKOUT_DIR" fetch --prune origin "$BRANCH"
     sudo git -C "$CHECKOUT_DIR" checkout --force "$BRANCH"
