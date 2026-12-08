@@ -18,7 +18,7 @@ done
 
 fingerprint=$(cd "$CONFIG_DIR" && sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)
 stored=$(cat "$FINGERPRINT_FILE" 2>/dev/null || true)
-if [[ "$stored" == "$fingerprint" ]]; then
+if [[ "$stored" == "$fingerprint" ]] && docker image inspect ai-agent-devcontainer >/dev/null 2>&1; then
   echo "ai-agent-devcontainer image is up to date"
   exit 0
 fi

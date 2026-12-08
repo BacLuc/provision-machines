@@ -25,7 +25,17 @@ def setup(tmp_path: Path) -> tuple[Path, Path, Path]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     docker = bin_dir / "docker"
-    docker.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$DOCKER_LOG"\n')
+    docker.write_text(
+        '#!/bin/bash\n'
+        'printf "%s\\n" "$*" >> "$DOCKER_LOG"\n'
+        'if [[ "$1" == "image" && "$2" == "inspect" ]]; then\n'
+        '  [[ -f "$DOCKER_IMAGE" ]]\n'
+        '  exit\n'
+        'fi\n'
+        'if [[ "$1" == "compose" ]]; then\n'
+        '  touch "$DOCKER_IMAGE"\n'
+        'fi\n'
+    )
     docker.chmod(0o755)
     log = tmp_path / "docker.log"
     log.touch()
@@ -37,6 +47,7 @@ def run_check(tmp_path: Path, home: Path, bin_dir: Path, log: Path) -> subproces
         "HOME": str(home),
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "DOCKER_LOG": str(log),
+        "DOCKER_IMAGE": str(tmp_path / "docker-image"),
         "PROVISION_MACHINES_DIR": "projects/provision-machines",
     }
     return subprocess.run(["bash", str(CHECK)], env=env, cwd=tmp_path, text=True, capture_output=True, timeout=10)
@@ -63,9 +74,23 @@ def test_unchanged_second_run_skips_build(tmp_path: Path) -> None:
     log.write_text("")
     result = run_check(tmp_path, home, bin_dir, log)
     assert result.returncode == 0, result.stderr
-    assert log.read_text() == ""
+    assert "build" not in log.read_text()
     assert "up to date" in result.stdout
     assert fingerprint.read_text() == before
+
+
+def test_missing_image_triggers_rebuild_with_unchanged_fingerprint(tmp_path: Path) -> None:
+    home, bin_dir, log = setup(tmp_path)
+    run_check(tmp_path, home, bin_dir, log)
+    fingerprint = home / ".config/ai-agent-devcontainer/build-fingerprint"
+    before = fingerprint.read_text()
+    (tmp_path / "docker-image").unlink()
+    log.write_text("")
+    result = run_check(tmp_path, home, bin_dir, log)
+    assert result.returncode == 0, result.stderr
+    assert "build" in log.read_text()
+    assert fingerprint.read_text() == before
+    assert (tmp_path / "docker-image").exists()
 
 
 def test_dockerfile_change_triggers_rebuild(tmp_path: Path) -> None:
