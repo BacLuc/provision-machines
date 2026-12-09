@@ -154,6 +154,8 @@ if [[ "$WORKSPACE_BASENAME" == "workspace" ]]; then
 fi
 export COMPOSE_PROJECT_NAME
 
+"$CONFIG_DIR/check-ai-agent-devcontainer.sh"
+
 export GIT_AUTHOR_NAME=$(git config user.name)
 export GIT_AUTHOR_EMAIL=$(git config user.email)
 
