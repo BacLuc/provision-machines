@@ -1,0 +1,7 @@
+[Unit]
+Description=Check ai-agent-devcontainer build fingerprint
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h
+ExecStart=%h/bin/check-ai-agent-devcontainer
