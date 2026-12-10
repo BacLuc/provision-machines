@@ -373,6 +373,7 @@ if basic_utils["enable_openvpn_config_import_network_manager"]:
     apt.packages(
         name="Install openvpn packages",
         packages=["network-manager-openvpn", "network-manager-openvpn-gnome"],
+        update=True,
         _sudo=True,
     )
 
