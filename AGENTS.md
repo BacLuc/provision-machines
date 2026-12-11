@@ -44,6 +44,10 @@ are assigned to a python variable or a dict entry, and have a renovate comment o
 Dependency versions and checksums belong in the deploy that uses them (for example `deploys/fzf/deploy.py`),
 not in `group_data`; the renovate comment stays directly above the version variable.
 
+NEVER change a version or docker digest that has a `# renovate:` comment above it by hand; Renovate owns it
+and updates it. Use `git log -S` or `git log -G` to check the history when you are unsure whether a value is
+Renovate-managed.
+
 ```json
 {
   "datasourceTemplate": "{{{datasource}}}",
