@@ -247,7 +247,7 @@ gnome = {
 nvm = {
     "_sudo_for_global_install": False,
     # renovate: datasource=github-releases depName=nvm-sh/nvm
-    "nvm_version": "v0.41.0",
+    "nvm_version": "v0.42.0",
     "enabled": True,
 }
 
