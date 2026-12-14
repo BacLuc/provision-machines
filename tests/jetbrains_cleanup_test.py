@@ -5,9 +5,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = (
-    Path(__file__).resolve().parent.parent / "deploys" / "jetbrains_cleanup" / "files" / "jetbrains_cleanup.py"
-)
+_SCRIPT = Path(__file__).resolve().parent.parent / "deploys" / "jetbrains_cleanup" / "files" / "jetbrains_cleanup.py"
 _spec = importlib.util.spec_from_file_location("jetbrains_cleanup", _SCRIPT)
 assert _spec is not None
 assert _spec.loader is not None
@@ -53,6 +51,15 @@ def test_leaves_unversioned_entries_files_and_symlinks_alone(tmp_path: Path) -> 
     assert (root / "link").is_symlink()
     assert target.is_dir()
     assert not (root / "PyCharm2025.3").exists()
+
+
+def test_keeps_same_product_with_equal_versions(tmp_path: Path) -> None:
+    root = tmp_path / "JetBrains"
+    (root / "PhpStorm2026.3").mkdir(parents=True)
+    (root / "Phpstorm2026.3").mkdir()
+
+    assert mod.main([str(root)]) == 0
+    assert sorted(entry.name for entry in root.iterdir()) == ["PhpStorm2026.3", "Phpstorm2026.3"]
 
 
 def test_keeps_newest_version_per_root(tmp_path: Path) -> None:
