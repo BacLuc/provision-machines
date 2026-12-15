@@ -14,7 +14,7 @@ fzf_bin = f"/home/{user}/bin/fzf"
 
 # renovate: datasource=github-releases depName=junegunn/fzf
 fzf_version = "0.76.0"
-fzf_checksum = "2d70610518863239656b5cafdeea3c1af93e3a0bb8d584aeb1bb090157eec27b"
+fzf_checksum = "830645a0ca3a0fe445f3dd2aa9661be1e68e7e213622ba24d41915c52716978b"
 
 if host.data.homebrew["enabled"]:
     server.shell(
