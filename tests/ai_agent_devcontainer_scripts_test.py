@@ -60,7 +60,17 @@ def fake_commands(tmp_path: Path) -> tuple[Path, Path]:
         "    log.write(json.dumps({'command': sys.argv[1:], 'project': os.environ.get('COMPOSE_PROJECT_NAME'), 'working_dir': os.environ.get('WORKING_DIR')}) + '\\n')\n"
         "if 'ps' in sys.argv and sys.argv[1] in ('ps', 'compose'):\n"
         "    if '--status' in sys.argv:\n"
-        "        print('devcontainer' if os.environ.get('SERVICE_RUNNING') == '1' else '')\n"
+        "        checks_file = os.environ.get('SERVICE_CHECKS_FILE')\n"
+        "        checks = 0\n"
+        "        if checks_file:\n"
+        "            checks = int(open(checks_file).read()) if os.path.exists(checks_file) else 0\n"
+        "            with open(checks_file, 'w') as checks_log:\n"
+        "                checks_log.write(str(checks + 1))\n"
+        "        running = os.environ.get('SERVICE_RUNNING') == '1' or (\n"
+        "            os.environ.get('SERVICE_RUNNING') == 'delayed'\n"
+        "            and checks >= int(os.environ.get('READY_AFTER', '0'))\n"
+        "        )\n"
+        "        print('devcontainer' if running else '')\n"
         "    else:\n"
         "        print('container-id')\n"
     )
@@ -397,6 +407,33 @@ def test_same_basename_temporary_workspaces_have_distinct_readiness_urls(tmp_pat
     for process in processes:
         process.send_signal(signal.SIGTERM)
         process.communicate(timeout=5)
+
+
+def test_successful_devcontainer_exit_does_not_abort_readiness_polling(tmp_path: Path) -> None:
+    bin_dir, log = fake_commands(tmp_path)
+    env = environment(tmp_path, bin_dir, log)
+    workspace = tmp_path / "clone" / "workspace"
+    workspace.mkdir(parents=True)
+    checks_file = tmp_path / "service-checks"
+    env.update(
+        OPENCODE_PORT="4097",
+        CURL_SUCCEEDS="1",
+        SERVICE_RUNNING="delayed",
+        SERVICE_CHECKS_FILE=str(checks_file),
+        READY_AFTER="2",
+        UP_SLEEP="0",
+    )
+
+    result = subprocess.run(
+        ["bash", str(START), "--workspace-dir", str(workspace)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert int(checks_file.read_text()) >= 2
 
 
 def test_startup_timeout_is_bounded_and_reports_project(tmp_path: Path) -> None:

@@ -188,6 +188,7 @@ fi
 
 devcontainer up --workspace-folder "$WORKSPACE_DIR" --config "$CONFIG_DIR/devcontainer.json" &
 DEVCONTAINER_PID=$!
+DEVCONTAINER_WAIT_PID=$DEVCONTAINER_PID
 
 base_url="http://localhost:${OPENCODE_PORT}"
 echo "Waiting for ${base_url} to respond..."
@@ -200,12 +201,16 @@ until [[ -n "$(docker compose -p "$COMPOSE_PROJECT_NAME" -f "$CONFIG_DIR/compose
     cleanup
     exit 1
   fi
-  if ! kill -0 "$DEVCONTAINER_PID" 2>/dev/null; then
-    echo "devcontainer up exited before ${COMPOSE_PROJECT_NAME}/devcontainer became ready" >&2
-    docker compose -p "$COMPOSE_PROJECT_NAME" -f "$CONFIG_DIR/compose.yml" ps -a >&2 || true
-    docker compose -p "$COMPOSE_PROJECT_NAME" -f "$CONFIG_DIR/compose.yml" logs --no-color --tail=100 devcontainer >&2 || true
-    cleanup
-    exit 1
+  if ! kill -0 "$DEVCONTAINER_WAIT_PID" 2>/dev/null; then
+    if wait "$DEVCONTAINER_WAIT_PID"; then
+      DEVCONTAINER_PID=""
+    else
+      echo "devcontainer up exited before ${COMPOSE_PROJECT_NAME}/devcontainer became ready" >&2
+      docker compose -p "$COMPOSE_PROJECT_NAME" -f "$CONFIG_DIR/compose.yml" ps -a >&2 || true
+      docker compose -p "$COMPOSE_PROJECT_NAME" -f "$CONFIG_DIR/compose.yml" logs --no-color --tail=100 devcontainer >&2 || true
+      cleanup
+      exit 1
+    fi
   fi
   sleep 1
 done
