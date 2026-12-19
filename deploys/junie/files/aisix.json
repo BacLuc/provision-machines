@@ -1,14 +1,14 @@
 {
-  "id": "${JUNIE_AISIX_MODEL}",
-  "baseUrl": "http://127.0.0.1:13309/v1/chat/completions",
-  "apiType": "OpenAICompletion",
   "apiKey": "${JUNIE_AISIX_API_KEY}",
+  "apiType": "OpenAICompletion",
+  "baseUrl": "http://127.0.0.1:13309/v1/chat/completions",
   "displayName": "Aisix",
-  "providerName": "aisix",
+  "fasterModel": {
+    "id": "${JUNIE_AISIX_MODEL}"
+  },
+  "id": "${JUNIE_AISIX_MODEL}",
   "primaryModel": {
     "id": "${JUNIE_AISIX_MODEL}"
   },
-  "fasterModel": {
-    "id": "${JUNIE_AISIX_MODEL}"
-  }
+  "providerName": "aisix"
 }
