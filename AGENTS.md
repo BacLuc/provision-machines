@@ -87,3 +87,5 @@ dispatch for multi-repo workflows.
 ```bash
 ./scripts/completion-check
 ```
+
+No behavior change without a stated requirement or a reproduced bug.

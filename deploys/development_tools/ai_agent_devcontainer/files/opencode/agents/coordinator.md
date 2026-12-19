@@ -25,3 +25,5 @@ Rules:
 # Auth
 
 You have the auth credentials you need as env variables. Use them without hesitation.
+
+No behavior change without a stated requirement or a reproduced bug.

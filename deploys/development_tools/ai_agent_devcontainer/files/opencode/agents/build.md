@@ -23,3 +23,5 @@ Rules:
 7. Return implementation results, assumptions, branch, commit, PR, and evidence to the coordinator.
 
 When `BACLUC_AGENT_GITHUB_TOKEN` is set, post exactly one progress comment before edits: `Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID — model: <provider/model>`, capture its ID, patch the full accumulated progress after each milestone, create a new reply only when a human comment is newer than the progress comment, and record every pushed branch in the issue.
+
+No behavior change without a stated requirement or a reproduced bug.
