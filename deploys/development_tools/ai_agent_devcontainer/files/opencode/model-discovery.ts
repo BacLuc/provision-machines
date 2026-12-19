@@ -142,15 +142,12 @@ function free(model: string) {
   return /(?:\/big-pickle|[-:]free)$/i.test(model);
 }
 
-export function selectModel(request: Request, body?: string, now = Date.now()) {
-  const clusters = parseCache(body, now);
-  const knownFree = new Set(
-    Object.values(clusters).flatMap((c) =>
-      c.models
-        .filter((row) => row.cost_tier === "free")
-        .map((row) => row.model),
-    ),
-  );
+function isFree(row: Candidate) {
+  return row.cost_tier === "free" || free(row.model);
+}
+
+function candidates(request: Request, models: Candidate[]) {
+  const knownFree = new Set(models.filter(isFree).map((row) => row.model));
   const allowed = request.available.filter(
     (id) =>
       modelId(id) &&
@@ -160,37 +157,56 @@ export function selectModel(request: Request, body?: string, now = Date.now()) {
           !free(id) &&
           !/\/(nemotron-|muse-spark-)/i.test(id))),
   );
-  if (request.model && allowed.includes(request.model)) return request.model;
   const provider = allowed.filter(
     (id) => id.split("/")[0] === request.provider,
   );
-  const pool = provider.length ? provider : allowed;
+  return {
+    pool: provider.length ? provider : allowed,
+    override:
+      request.model && allowed.includes(request.model)
+        ? request.model
+        : undefined,
+  };
+}
+
+export function selectModel(request: Request, body?: string, now = Date.now()) {
+  const clusters = parseCache(body, now);
+  let deferred: string | undefined;
+  let fallback: ReturnType<typeof candidates> | undefined;
   for (const key of [`coordinator:${request.kind}`, "coordinator:*", "*:*"]) {
-    const rows = clusters[key]?.models.filter(
+    const models = clusters[key]?.models;
+    if (!models) continue;
+    const selection = candidates(request, models);
+    fallback ??= selection;
+    const rows = models.filter(
       (row) =>
-        pool.includes(row.model) &&
+        selection.pool.includes(row.model) &&
         row.n >= 5 &&
         row.distinct_issues >= 3 &&
         row.wilson_lb >= 0.5,
     );
-    if (!rows?.length) continue;
+    if (!rows.length) continue;
+    if (selection.override) return selection.override;
     const first = rows[0];
-    const bestFree = rows.find(
-      (row) => knownFree.has(row.model) || free(row.model),
-    );
-    if (!bestFree || (first !== bestFree && !first.model.startsWith("openai/")))
+    const bestFree = rows.find(isFree);
+    if (!deferred && first !== bestFree && !first.model.startsWith("openai/"))
       return first.model;
+    if (!bestFree) {
+      if (request.complex) return first.model;
+      deferred ??= first.model;
+      continue;
+    }
     const stronger = rows.find(
       (row) =>
         row.model.startsWith("openai/") &&
-        !knownFree.has(row.model) &&
-        !free(row.model) &&
+        !isFree(row) &&
         row.wilson_lb > bestFree.wilson_lb &&
         row.success_rate > bestFree.success_rate,
     );
     return (stronger ?? bestFree).model;
   }
-  return pool[0];
+  fallback ??= candidates(request, []);
+  return deferred ?? fallback.override ?? fallback.pool[0];
 }
 
 if (import.meta.main) {
