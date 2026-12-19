@@ -3,8 +3,8 @@ from pyinfra import host
 from operations.github_release_binary import github_release_binary
 
 # renovate: datasource=github-releases depName=anchore/syft
-syft_version = "1.57.2"
-syft_checksum = "17cc40c1e40dbfdeb8c84b6d9928909bceb793f22e8a8023ef408625f1d96ec5"
+syft_version = "1.58.0"
+syft_checksum = "13015b73402eaea5fb8eb3d681b8f7e687a1eb430d9a29e98cdb53c5d47affbc"
 
 syft = host.data.syft
 
