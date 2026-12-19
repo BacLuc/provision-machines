@@ -39,7 +39,8 @@ uv run scripts/run_pyinfra_single.py deploys/rdp/deploy.py
 ```
 
 Find the guest IP with `hostname -I`. The host must already be able to reach that
-guest IP. In host Remmina, connect to `<guest-ip>:3389`. This deploy does not
+guest IP. The host uses its existing Remmina installation, including when the
+host runs Wayland, to connect to `<guest-ip>:3389`. This deploy does not
 configure a firewall, NAT, or credentials.
 
 ## Lint
