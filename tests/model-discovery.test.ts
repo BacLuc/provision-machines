@@ -3,6 +3,7 @@ import {
   readCache,
 } from "../deploys/development_tools/ai_agent_devcontainer/files/opencode/model-discovery.ts";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 
 const now = Date.parse("2026-06-01T00:00:00Z");
@@ -56,6 +57,8 @@ test("reads only #559 with child-scoped authentication or existing gh credential
     const before = { ...env };
     let invocation;
     const body = readCache(env, (command, args, options) => {
+      assert.equal(options.env.BACLUC_AGENT_GITHUB_TOKEN, undefined);
+      assert.equal(options.stdio, "pipe");
       invocation = [command, args, options.env.GH_TOKEN];
       return cache();
     });
@@ -147,7 +150,7 @@ test("exact, agent wildcard then global; skip ineligible and unrelated clusters"
   const clusters = {
     ...cluster("*:*", paid),
     ...cluster("coordinator:*", free),
-    ...cluster("coordinator:infra", paid),
+    ...cluster("coordinator:infra", paid, free),
   };
   assert.equal(selectModel(request, cache(clusters), now), paid.model);
   assert.equal(
@@ -172,6 +175,72 @@ test("exact, agent wildcard then global; skip ineligible and unrelated clusters"
     selectModel(request, cache(cluster("builder:infra", paid)), now),
     fallback,
   );
+});
+
+test("OpenAI cannot outrank free across clusters", () => {
+  for (const key of ["coordinator:*", "*:*"]) {
+    const body = cache({
+      ...cluster("coordinator:infra", paid),
+      ...cluster(key, free),
+    });
+    assert.equal(selectModel(request, body, now), free.model);
+    assert.equal(
+      selectModel({ ...request, provider: "openai" }, body, now),
+      paid.model,
+    );
+    assert.equal(
+      selectModel({ ...request, deny: [free.model] }, body, now),
+      paid.model,
+    );
+  }
+});
+
+test("only selected cluster tiers constrain complex overrides", () => {
+  const override = { ...request, model: paid.model, complex: true };
+  const other = { ...paid, model: fallback };
+  const asFree = { ...free, model: paid.model };
+  for (const key of [
+    "builder:infra",
+    "coordinator:test",
+    "coordinator:*",
+    "*:*",
+  ]) {
+    const body = cache({
+      ...cluster(key, asFree),
+      ...cluster("coordinator:infra", other, paid),
+    });
+    assert.equal(selectModel(override, body, now), paid.model);
+  }
+  assert.equal(
+    selectModel(
+      override,
+      cache(cluster("coordinator:infra", other, asFree)),
+      now,
+    ),
+    fallback,
+  );
+});
+
+test("CLI emits only the carrier or fails silently without gh", () => {
+  for (const available of [[fallback], []]) {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "deploys/development_tools/ai_agent_devcontainer/files/opencode/model-discovery.ts",
+      ],
+      {
+        encoding: "utf8",
+        env: { PATH: "", BACLUC_AGENT_GITHUB_TOKEN: "private" },
+        input: JSON.stringify({ ...request, available }),
+      },
+    );
+    assert.equal(result.status, available.length ? 0 : 1);
+    assert.equal(
+      result.stdout,
+      available.length ? `CARRIERS: coordinator: ${fallback}\n` : "",
+    );
+    assert.equal(result.stderr, "");
+  }
 });
 
 test("only strict dual improvement promotes OpenAI over free, independent of row order", () => {

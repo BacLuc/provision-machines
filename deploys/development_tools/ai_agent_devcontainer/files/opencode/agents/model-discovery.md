@@ -64,4 +64,8 @@ Run `node "$HOME/.config/opencode/model-discovery.ts"` once with a JSON object o
 
 The helper reads https://github.com/bacluc-agent/agent-todo/issues/559 without modifying it. It considers fresh v1 evidence (at most 30 days old) for `coordinator:<kind>`, `coordinator:*`, then `*:*` in producer order. Rows need at least five samples, three distinct issues and Wilson lower bound 0.5. Prefer OpenAI over free on evidence only when both Wilson bound and success rate are strictly better in the same cluster.
 
-Return the helper's single CARRIERS line after verifying it against the allowed list and overrides. If the helper is absent, fails or returns an invalid selection, apply the same override precedence and fallback order without evidence. Never invent an ID or bypass a hard exclusion if no model qualifies; leave selection to the runner. The runner owns final validation and any Actions cache persistence; this agent never saves availability or recommendations.
+An OpenAI-only exact match does not beat eligible free evidence in a wildcard. Use the first applicable cluster with eligible free evidence for that comparison. Never combine metrics or cost tiers across clusters.
+
+Return the helper's single CARRIERS line after verifying it against the allowed list and overrides. If the helper is absent, fails or returns an invalid selection, apply the same override precedence and fallback order without evidence. Never invent an ID or bypass a hard exclusion if no model qualifies; leave selection to the runner.
+
+The runner owns availability verification, final validation and any Actions cache restore or save. The verified list in this invocation is authoritative, even on a cache miss. Never refresh issue #559, persist availability or recommendations, or include tokens or cache contents in the response.
