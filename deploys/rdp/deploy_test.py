@@ -49,3 +49,25 @@ def test_enabled_rdp_installs_packages_and_starts_service(monkeypatch: pytest.Mo
             },
         ),
     ]
+
+
+def test_disabled_rdp_does_not_run_operations(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, dict[str, object]]] = []
+    pyinfra = cast(Any, ModuleType("pyinfra"))
+    pyinfra.host = SimpleNamespace(data=SimpleNamespace(rdp={"enabled": False}))
+    operations = cast(Any, ModuleType("pyinfra.operations"))
+    apt = cast(Any, ModuleType("pyinfra.operations.apt"))
+    systemd = cast(Any, ModuleType("pyinfra.operations.systemd"))
+    apt.packages = lambda **kwargs: calls.append(("packages", kwargs))
+    systemd.service = lambda **kwargs: calls.append(("service", kwargs))
+    operations.apt = apt
+    operations.systemd = systemd
+    pyinfra.operations = operations
+    monkeypatch.setitem(sys.modules, "pyinfra", pyinfra)
+    monkeypatch.setitem(sys.modules, "pyinfra.operations", operations)
+    monkeypatch.setitem(sys.modules, "pyinfra.operations.apt", apt)
+    monkeypatch.setitem(sys.modules, "pyinfra.operations.systemd", systemd)
+
+    runpy.run_path(str(DEPLOY))
+
+    assert calls == []
