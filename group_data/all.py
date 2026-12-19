@@ -268,6 +268,10 @@ nvim = {
     "enabled": True,
 }
 
+rdp = {
+    "enabled": False,
+}
+
 lazygit = {
     "enabled": True,
     # renovate: datasource=github-releases depName=jesseduffield/lazygit
