@@ -21,6 +21,27 @@ uv sync --all-extras
 uv run scripts/run_pyinfra_local.py
 ```
 
+## RDP access
+
+The RDP deploy configures the guest only and is disabled by default. To opt in,
+add this override to the guest's gitignored `group_data/local.py`:
+
+```python
+rdp = {
+    "enabled": True,
+}
+```
+
+Run the deploy from the repository checkout on the guest:
+
+```shell
+uv run scripts/run_pyinfra_single.py deploys/rdp/deploy.py
+```
+
+Find the guest IP with `hostname -I`. The host must already be able to reach that
+guest IP. In host Remmina, connect to `<guest-ip>:3389`. This deploy does not
+configure a firewall, NAT, or credentials.
+
 ## Lint
 
 ```shell
