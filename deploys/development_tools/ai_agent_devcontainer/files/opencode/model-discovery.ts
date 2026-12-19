@@ -59,9 +59,27 @@ export function readCache(
   }
 }
 
-function modelId(id: string) {
+function modelId(id: unknown) {
   return (
     typeof id === "string" && /^[\w.-]+\/[\w.:+-]+(?:\/[\w.:+-]+)*$/.test(id)
+  );
+}
+
+function validRequest(value: unknown): value is Request {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const { available, complex, kind, deny, model, provider, ...extra } =
+    value as Record<string, unknown>;
+  return (
+    Object.keys(extra).length === 0 &&
+    typeof complex === "boolean" &&
+    typeof kind === "string" &&
+    /^[\w-]+$/.test(kind) &&
+    Array.isArray(available) &&
+    available.every(modelId) &&
+    (deny === undefined || (Array.isArray(deny) && deny.every(modelId))) &&
+    (model === undefined || modelId(model)) &&
+    (provider === undefined ||
+      (typeof provider === "string" && /^[\w.-]+$/.test(provider)))
   );
 }
 
@@ -210,8 +228,13 @@ export function selectModel(request: Request, body?: string, now = Date.now()) {
 }
 
 if (import.meta.main) {
-  const request = JSON.parse(readFileSync(0, "utf8"));
-  const model = selectModel(request, readCache());
+  let request: unknown;
+  try {
+    request = JSON.parse(readFileSync(0, "utf8"));
+  } catch {
+    process.exit(1);
+  }
+  const model = validRequest(request) && selectModel(request, readCache());
   if (model) console.log(`CARRIERS: coordinator: ${model}`);
   else process.exitCode = 1;
 }
