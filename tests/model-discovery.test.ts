@@ -221,26 +221,67 @@ test("only selected cluster tiers constrain complex overrides", () => {
   );
 });
 
+function checkCli(input: string, model?: string) {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "deploys/development_tools/ai_agent_devcontainer/files/opencode/model-discovery.ts",
+    ],
+    {
+      encoding: "utf8",
+      env: { PATH: "", BACLUC_AGENT_GITHUB_TOKEN: "private" },
+      input,
+    },
+  );
+  assert.equal(result.status, model ? 0 : 1);
+  assert.equal(result.stdout, model ? `CARRIERS: coordinator: ${model}\n` : "");
+  assert.equal(result.stderr, "");
+}
+
 test("CLI emits only the carrier or fails silently without gh", () => {
-  for (const available of [[fallback], []]) {
-    const result = spawnSync(
-      process.execPath,
-      [
-        "deploys/development_tools/ai_agent_devcontainer/files/opencode/model-discovery.ts",
-      ],
-      {
-        encoding: "utf8",
-        env: { PATH: "", BACLUC_AGENT_GITHUB_TOKEN: "private" },
-        input: JSON.stringify({ ...request, available }),
-      },
+  checkCli(JSON.stringify(request), fallback);
+  checkCli(JSON.stringify({ ...request, available: [] }));
+  checkCli(
+    JSON.stringify({
+      ...request,
+      complex: true,
+      deny: [fallback],
+      model: free.model,
+      provider: "openai",
+    }),
+    paid.model,
+  );
+});
+
+test("CLI rejects malformed JSON without echoing input or diagnostics", () => {
+  checkCli('{"token":"private",');
+});
+
+test("CLI rejects invalid requests before fallback selection", () => {
+  for (const changes of [
+    { complex: null },
+    { complex: undefined },
+    { complex: 0 },
+    { complex: "false" },
+    { available: free.model },
+    { available: [free.model, null] },
+    { available: [free.model, "bad id"] },
+    { kind: null },
+    { kind: "" },
+    { kind: ["infra"] },
+    { deny: null },
+    { deny: free.model },
+    { deny: [false] },
+    { model: 1 },
+    { model: "bad id" },
+    { provider: null },
+    { provider: ["openai"] },
+    { extra: true },
+  ])
+    checkCli(
+      JSON.stringify({ ...request, available: [free.model], ...changes }),
     );
-    assert.equal(result.status, available.length ? 0 : 1);
-    assert.equal(
-      result.stdout,
-      available.length ? `CARRIERS: coordinator: ${fallback}\n` : "",
-    );
-    assert.equal(result.stderr, "");
-  }
+  for (const input of ["null", "[]", "true", "{}"]) checkCli(input);
 });
 
 test("only strict dual improvement promotes OpenAI over free, independent of row order", () => {
