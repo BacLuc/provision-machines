@@ -26,7 +26,7 @@ github_release_binary(
 
 # renovate: datasource=github-releases depName=vshn/k8ify
 k8ify_version = "2.8.0"
-k8ify_checksum = "a21a561d65a3c9cf8a050fba9063c64f469ccc4034b809ff3eafac1297edcb06"
+k8ify_checksum = "2c5a855343dc42660c994316e4886b0da1899b7f99984d07b13031a02a525280"
 
 github_release_binary(
     url=f"https://github.com/vshn/k8ify/releases/download/v{k8ify_version}/k8ify_{k8ify_version}_linux_amd64.tar.gz",
