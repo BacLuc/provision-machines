@@ -37,7 +37,7 @@ github_release_binary(
 
 # renovate: datasource=github-releases depName=vshn/kharon
 kharon_version = "2.1.0"
-kharon_checksum = "a58934107c784c1395a71dc5615f1224530ef1779fc2656f5dc6ee5c77a98a62"
+kharon_checksum = "1025dbc5b85d8e27fe738f28bc4cd750c7bc73af2f80adc1ccf1e4150b80f656"
 
 if enabled:
     github_release_binary(
