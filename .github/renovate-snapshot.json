@@ -16,6 +16,7 @@
   "jlandowner/helm-chartsnap",
   "jsonnet-bundler/jsonnet-bundler",
   "junegunn/fzf",
+  "keepassxreboot/keepassxc",
   "leoafarias/fvm",
   "mcr.microsoft.com/devcontainers/universal",
   "netcat-openbsd",
