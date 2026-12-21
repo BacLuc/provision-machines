@@ -19,6 +19,10 @@ if "socket" not in basic_utils["gcr_ssh_agent"]:
     # hardcoded for now
     basic_utils["gcr_ssh_agent"]["socket"] = "/run/user/1000/gcr/ssh"
 
+# renovate: datasource=github-releases depName=keepassxreboot/keepassxc
+keepassxc_version = "2.8.0"
+keepassxc_checksum = "3ab1bfbb422272334b48057e6bfc984c839375d9a1cd9350c4ea62ca0b55ca5f"
+
 files.directory(
     name="Setup user bin dir",
     path=f"/home/{user}/bin",
@@ -71,75 +75,68 @@ if basic_utils["enable_direnv"]:
 
 gcr_ssh_agent = basic_utils["gcr_ssh_agent"]
 gcr_ssh_agent_socket = gcr_ssh_agent["socket"]
+
+flatpak.packages(
+    name="Remove keepassxc flatpak",
+    packages=["org.keepassxc.KeePassXC"],
+    present=False,
+)
+
+files.line(
+    name="Remove keepassxc flatpak Exec hack from bash aliases",
+    path=f"/home/{user}/.bash_aliases",
+    line="^Exec=.*org\\.keepassxc\\.KeePassXC",
+    replace="",
+    present=False,
+)
+
 if basic_utils["enable_keepassxc"]:
-    local.include(f"{DEPLOYS_DIR}/flatpak/deploy.py")
-    flatpak.packages(packages=["org.keepassxc.KeePassXC"])
-
-    files.line(
-        name="modify desktop file",
-        path=f"/home/{user}/.bash_aliases",
-        line="^Exec=",
-        replace="Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=keepassxc --file-forwarding org.keepassxc.KeePassXC --platform xcb @@ %f @@",
-        present=True,
-    )
-
-    if gcr_ssh_agent["enable"]:
-        override_exists = server.shell(
-            name="Check if override already exists",
-            commands="flatpak override org.keepassxc.KeePassXC --show",
-        )
-
-        override = f"filesystems={gcr_ssh_agent_socket};"
-        server.shell(
-            name="Configure override",
-            commands=f"flatpak override org.keepassxc.KeePassXC --{override}",
-            _if=lambda: gcr_ssh_agent_socket not in override_exists.stdout,
-        )
-
-        files.block(
-            name="Configure ssh-agent sock",
-            path=f"/home/{user}/.var/app/org.keepassxc.KeePassXC/cache/keepassxc/keepassxc.ini",
-            marker="# {mark} ANSIBLE MANAGED BLOCK: configure ssh-agent",
-            content=f"AuthSockOverride={gcr_ssh_agent_socket}",
-        )
-
-    keepass_config = f"/home/{user}/.var/app/org.keepassxc.KeePassXC/config/keepassxc/keepassxc.ini"
-    keepass_cache_ini = f"/home/{user}/.var/app/org.keepassxc.KeePassXC/cache/keepassxc/keepassxc.ini"
-
     files.directory(
-        name="Ensure KeePassXC cache directory exists",
-        path=f"/home/{user}/.var/app/org.keepassxc.KeePassXC/config/keepassxc",
+        name="Ensure KeePassXC config directory exists",
+        path=f"/home/{user}/.config/keepassxc",
         user=user,
         mode="775",
+    )
+
+    files.download(
+        name="Download KeePassXC AppImage",
+        src=f"https://github.com/keepassxreboot/keepassxc/releases/download/{keepassxc_version}/KeePassXC-{keepassxc_version}-1-x86_64.AppImage",
+        dest=f"/home/{user}/bin/keepassxc",
+        user=user,
+        group=user,
+        mode="755",
+        sha256sum=keepassxc_checksum,
     )
 
     files.block(
         name="Configure auto type in KeePassXC",
-        path=keepass_config,
+        path=f"/home/{user}/.config/keepassxc/keepassxc.ini",
         marker="# {mark} PYINFRA MANAGED BLOCK: configure auto type",
         content="""GlobalAutoTypeKey=65
-    GlobalAutoTypeModifiers=201326592""",
-    )
-
-    files.directory(
-        name="Ensure KeePassXC cache directory exists",
-        path=f"/home/{user}/.var/app/org.keepassxc.KeePassXC/cache/keepassxc",
-        user=user,
-        mode="775",
+GlobalAutoTypeModifiers=201326592""",
+        before=True,
+        after=True,
     )
 
     if gcr_ssh_agent["enable"]:
+        files.directory(
+            name="Ensure KeePassXC state directory exists",
+            path=f"/home/{user}/.local/state/keepassxc",
+            user=user,
+            mode="775",
+        )
+
         files.line(
             name="Add SSHAgent section to keepassxc.ini",
-            path=keepass_cache_ini,
+            path=f"/home/{user}/.local/state/keepassxc/keepassxc.ini",
             line="^\\[SSHAgent\\]",
             replace="[SSHAgent]",
             present=True,
         )
 
         files.block(
-            name="Add SSHAgent section to keepassxc.ini",
-            path=keepass_cache_ini,
+            name="Configure ssh-agent sock",
+            path=f"/home/{user}/.local/state/keepassxc/keepassxc.ini",
             marker="# {mark} ANSIBLE MANAGED BLOCK: configure ssh-agent",
             line="^\\[SSHAgent\\]",
             after=True,
