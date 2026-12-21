@@ -25,7 +25,7 @@ github_release_binary(
 )
 
 # renovate: datasource=github-releases depName=vshn/k8ify
-k8ify_version = "2.7.0"
+k8ify_version = "2.8.0"
 k8ify_checksum = "a21a561d65a3c9cf8a050fba9063c64f469ccc4034b809ff3eafac1297edcb06"
 
 github_release_binary(
