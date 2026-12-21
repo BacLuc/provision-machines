@@ -143,6 +143,18 @@ charging_state_monitor = {
     "enabled": False,
 }
 
+auto_provision = {
+    "enabled": False,
+    "ci_environment": "",
+    "repo_url": "https://github.com/BacLuc/provision-machines.git",
+    "sudo_password": "",
+    "on_calendar": "Sun *-*-* 12:00:00",
+    "notify_on_calendar": "Sun *-*-* 10:00:00",
+    "checkout_dir": "/home/{user}/.local/var/provision-machines",
+    "branch": "main",
+    "state_dir": "/home/{user}/.local/var/auto-provision",
+}
+
 firefox = {
     "enabled": True,
 }
