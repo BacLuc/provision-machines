@@ -166,6 +166,7 @@ firefox_taskbar_tabs = {
             "enabled": False,
             "name": "Teams",
             "url": "https://teams.microsoft.com/",
+            "url_prefixes": ["https://teams.microsoft.com/"],
             "tab_id": "5b4e9bd5-8cd1-47ea-8945-66f73dd85fe8",
         },
         "jira": {
@@ -216,12 +217,14 @@ firefox_taskbar_tabs = {
             "enabled": False,
             "name": "Google Meet",
             "url": "https://meet.google.com/",
+            "url_prefixes": ["https://meet.google.com/"],
             "tab_id": "d993bcb9-751f-4add-9194-ddcab64bf700",
         },
         "allquiet": {
             "enabled": False,
             "name": "AllQuiet",
             "url": "https://allquiet.eu/app",
+            "url_prefixes": ["https://allquiet.eu/app/"],
             "tab_id": "b119239c-fbd1-45ee-8350-1a89bf262460",
         },
     },
