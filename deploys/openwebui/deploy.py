@@ -12,6 +12,9 @@ from operations.user import get_user_name
 
 user = get_user_name()
 
+if host.data.ollama["enabled"]:
+    host.data.openwebui["extra_env"]["OLLAMA_BASE_URL"] = "http://host.docker.internal:11434"
+
 if host.data.openwebui["enabled"]:
     compose_project_dir = host.data.openwebui.get("compose_project_dir") or f"/home/{user}/openwebui"
 
