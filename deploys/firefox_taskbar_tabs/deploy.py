@@ -16,6 +16,11 @@ taskbar_tabs = host.data.firefox_taskbar_tabs
 
 if taskbar_tabs["enabled"]:
     taskbar_tabs = {key: tab for key, tab in taskbar_tabs["tabs"].items() if tab.get("enabled", True)}
+    instances = {
+        key: instance
+        for key, instance in host.data.firefox_taskbar_tabs.get("instances", {}).items()
+        if instance.get("enabled", True)
+    }
     icon_base = f"/home/{user}/.local/share/icons/hicolor"
     pixmaps_dir = f"/home/{user}/.local/share/pixmaps"
     applications_dir = f"/home/{user}/.local/share/applications"
@@ -67,7 +72,7 @@ if taskbar_tabs["enabled"]:
         )
         profiles = [f"{profile_dir}/prefs.js"]
 
-    managed_desktops = {f"firefox_firefox.{key}.desktop" for key in taskbar_tabs}
+    managed_desktops = {f"firefox_firefox.{key}.desktop" for key in [*taskbar_tabs, *instances]}
     profile_signature = f'--profile "{snap_profiles_root}/taskbar-tabs.'
     own_orphans: set[str] = set()
     for desktop_path in host.get_fact(FindFiles, path=applications_dir, fname="firefox_firefox.*.desktop", maxdepth=1):
@@ -177,6 +182,56 @@ StartupWMClass=firefox_firefox.{key}
             }
         )
         favorite_desktops.append(desktop_name)
+
+    for key, instance in instances.items():
+        name = instance["name"]
+        icon_name = f"firefox-instance-{key}"
+        desktop_name = f"firefox_firefox.{key}.desktop"
+        profile_dir = f"{snap_profiles_root}/taskbar-tabs.{key}"
+        files.directory(
+            name=f"Ensure {name} Firefox profile",
+            path=profile_dir,
+            user=user,
+            group=user,
+            mode="700",
+        )
+        files.put(
+            name=f"Install {name} icon to hicolor",
+            src=f"{dirname_of(__file__)}/files/icons/{key}-256.png",
+            dest=f"{icon_base}/256x256/apps/{icon_name}.png",
+            user=user,
+            group=user,
+            mode="644",
+        )
+        files.put(
+            name=f"Install {name} icon to pixmaps",
+            src=f"{dirname_of(__file__)}/files/icons/{key}-256.png",
+            dest=f"{pixmaps_dir}/{icon_name}.png",
+            user=user,
+            group=user,
+            mode="644",
+        )
+        private_window = " --private-window" if instance.get("private_window") else ""
+        desktop_content = f"""[Desktop Entry]
+Version=1.0
+Type=Application
+Name={name}
+Keywords={key};
+Exec=firefox --name=firefox_firefox.{key} --class=firefox_firefox.{key} --no-remote --profile "{profile_dir}"{private_window}
+Icon={icon_name}
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+StartupWMClass=firefox_firefox.{key}
+"""
+        files.put(
+            name=f"Install {name} Firefox instance .desktop entry",
+            src=io.StringIO(desktop_content),
+            dest=f"{applications_dir}/{desktop_name}",
+            user=user,
+            group=user,
+            mode="644",
+        )
 
     url_prefixes = {prefix: key for key, tab in taskbar_tabs.items() for prefix in tab.get("url_prefixes", [])}
     handler_bin = f"/home/{user}/.local/bin"
@@ -291,7 +346,11 @@ StartupNotify=false
         # The https scheme registration is left in place. Remove it manually with
         # xdg-mime default firefox_firefox.desktop x-scheme-handler/https
 
+    instance_prefs = {f"{snap_profiles_root}/taskbar-tabs.{key}/prefs.js" for key in instances}
+
     for prefs_js in profiles:
+        if prefs_js in instance_prefs:
+            continue
         registry_dir = f"{os.path.dirname(prefs_js)}/taskbartabs"
         registry_path = f"{registry_dir}/taskbartabs.json"
 

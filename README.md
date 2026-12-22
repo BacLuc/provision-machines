@@ -90,6 +90,14 @@ window. Unmatched URLs open in the browser as usual. Removing all `url_prefixes`
 wrapper and its handler .desktop file but leaves the scheme registration; reset it manually
 with `xdg-mime default firefox_firefox.desktop x-scheme-handler/https`.
 
+The optional `instances` key lists full standalone Firefox windows (not taskbar tabs), each
+with its own `taskbar-tabs.<key>` profile. Both `--name` and `--class` are set to the same
+value so each instance groups separately in alt-tab and the taskbar; `"private_window": True`
+starts the instance in private browsing. Icons are committed as
+`files/icons/<key>-256.png` and installed as `firefox-instance-<key>`. Instances follow the
+same enable/remove semantics as tabs: `"enabled": False` or removing the entry deletes its
+desktop entry on the next run, while the profile directory and icons stay around.
+
 ## URL desktop files
 
 `desktop_url_files` creates launchers that just open a URL through the default handler and

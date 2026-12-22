@@ -228,6 +228,21 @@ firefox_taskbar_tabs = {
             "tab_id": "b119239c-fbd1-45ee-8350-1a89bf262460",
         },
     },
+    "instances": {
+        "private": {
+            "name": "Firefox Private",
+            "private_window": True,
+        },
+        "firefox-2": {
+            "name": "2. Firefox",
+        },
+        "bacluc-agent": {
+            "name": "Firefox bacluc-agent",
+        },
+        "ecamp": {
+            "name": "Firefox ecamp",
+        },
+    },
 }
 
 flatpak = {
