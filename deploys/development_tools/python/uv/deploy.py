@@ -4,8 +4,8 @@ from operations.github_release_binary import github_release_binary
 
 # renovate: datasource=github-releases depName=astral-sh/uv
 python_uv_version = "0.14.0"
-python_uv_checksum = "c08c4ed6732dbf98df97084193c0bf37e377ffac7ea84be32e6ffd00e04c4b33"
-python_uvx_checksum = "85ed4a20088790703a36e1eb34b25845f00f18489780b4876327d7b599956713"
+python_uv_checksum = "e930174cfb1365088be3adfe0c11fc34bf7416696210a38d696fc028c9b0d001"
+python_uvx_checksum = "c009ed955b1ff234c2279e815c71f5e78281cb190b228cb91a215f39b095d917"
 
 enabled = host.data.python["uv"]["enabled"]
 
