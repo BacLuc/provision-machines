@@ -4,7 +4,14 @@
     "name": "opencode",
     "mode": "dark",
   },
-  "disabled_providers": ["github-copilot"],
+  "disabled_providers": [
+    "github-copilot",
+    "cortecs",
+    "cortecs2",
+    "requesty",
+    "requesty2",
+    "vshn-us-ai",
+  ],
   "subagent_depth": 4,
   "permission": {
     "*": "allow",
