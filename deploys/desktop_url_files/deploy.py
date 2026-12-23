@@ -23,7 +23,8 @@ if desktop_url_files["enabled"]:
         mode="755",
     )
 
-    managed_desktops = {f"{key}.desktop" for key in desktop_url_files["files"]}
+    desktop_files = desktop_url_files.get("files", {})
+    managed_desktops = {f"{key}.desktop" for key in desktop_files}
 
     for desktop_path in host.get_fact(FindFiles, path=applications_dir, fname="*.desktop", maxdepth=1):
         desktop_name = os.path.basename(desktop_path)
@@ -37,7 +38,7 @@ if desktop_url_files["enabled"]:
                 present=False,
             )
 
-    for key, entry in desktop_url_files["files"].items():
+    for key, entry in desktop_files.items():
         desktop_name = f"{key}.desktop"
         icon_line = f"Icon={entry['icon']}\n" if entry.get("icon") else ""
         schemes = entry.get("schemes", [])
