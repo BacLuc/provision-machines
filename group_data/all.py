@@ -305,7 +305,7 @@ nvim = {
 lazygit = {
     "enabled": True,
     # renovate: datasource=github-releases depName=jesseduffield/lazygit
-    "lazygit_version": "0.68.0",
+    "lazygit_version": "0.69.0",
     "lazygit_checksum": "f4d7d5dd74d9f9cd5e054b3ba5dc8eb960df62be98d457465e50643696e1eccc",
 }
 
