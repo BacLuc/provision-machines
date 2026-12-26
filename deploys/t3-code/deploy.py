@@ -11,7 +11,7 @@ user = get_user_name()
 t3_code = host.data.t3_code
 
 # renovate: datasource=github-releases depName=pingdotgg/t3code
-t3_code_version = "0.1.17"
+t3_code_version = "0.1.18"
 t3_code_checksum = "95b89aa63ab319dca5c8179750d07d23b8fbc1ee0d5069101e7a40997e9269c4"
 
 if t3_code["enabled"]:
