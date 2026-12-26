@@ -12,7 +12,7 @@ t3_code = host.data.t3_code
 
 # renovate: datasource=github-releases depName=pingdotgg/t3code
 t3_code_version = "0.1.18"
-t3_code_checksum = "95b89aa63ab319dca5c8179750d07d23b8fbc1ee0d5069101e7a40997e9269c4"
+t3_code_checksum = "763559cd32832d1b64bbe29feecfdacb300a4bc51b1a2794e177c458f1c1f68c"
 
 if t3_code["enabled"]:
     version = t3_code_version
