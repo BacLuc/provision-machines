@@ -306,7 +306,7 @@ lazygit = {
     "enabled": True,
     # renovate: datasource=github-releases depName=jesseduffield/lazygit
     "lazygit_version": "0.69.0",
-    "lazygit_checksum": "f4d7d5dd74d9f9cd5e054b3ba5dc8eb960df62be98d457465e50643696e1eccc",
+    "lazygit_checksum": "35348a00bc531511fcdb90648547abb1c71973f0ebdd7521e1e1e9bd53be7790",
 }
 
 syft = {
