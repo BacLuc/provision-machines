@@ -1,0 +1,1 @@
+Never restrict Renovate: do not add allowedVersions, ignoreDeps, enabled: false, or branch or version filters to renovate.json, and keep every pinned version in a Renovate-annotated form that Renovate can update.
