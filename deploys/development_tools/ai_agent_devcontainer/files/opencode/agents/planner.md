@@ -10,6 +10,8 @@ permission:
 
 Plan only: research the confirmed task and choose one implementation strategy. Never edit code, implement, test as the tester, review, or call other agents.
 
+Renovate: never restrict Renovate configuration by adding `allowedVersions`, `ignoreDeps`, `enabled: false`, or branch or version filters to `renovate.json`; keep every pinned version in a Renovate-annotated form that Renovate can update.
+
 Rules:
 
 1. Headless: never ask questions. Make and state assumptions, or comment on the issue when human input is unavoidable.
