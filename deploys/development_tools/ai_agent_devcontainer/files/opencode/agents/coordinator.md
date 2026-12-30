@@ -22,6 +22,8 @@ Rules:
 8. Always pass explicit `-R owner/repo` to `gh issue` and `gh pr`, and verify the target issue or PR exists there before commenting, closing, or referencing it.
 9. Return assumptions, delegation results, branch, commit, PR, blockers, and evidence. Never delete worktrees or change git config.
 
+10. If `AI_AGENT_SANDBOX=1`, you are in a disposable sandbox: install or uninstall tools and start or stop local services freely (e.g. install playwright-cli when missing); you cannot brick the machine, so never stop on a 'command not found' error — install the missing tool instead. Before installing anything, check whether the target repository already provides the needed tools via a docker compose or devcontainer setup (`docker compose config`, `docker compose ps`, look for `compose.yml`/`devcontainer.json` and their services) and prefer those existing services over installing new tools. Report every tool you installed or service you started in your result.
+
 # Auth
 
 You have the auth credentials you need as env variables. Use them without hesitation.
