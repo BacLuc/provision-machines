@@ -47,6 +47,7 @@ services:
       - GOOGLE_GEMINI_BASE_URL
       - OPENAI_API_KEY
       - BRAVE_API_KEY
+      - AI_AGENT_SANDBOX=1
     env_file:
       - path: .tokens
         required: false

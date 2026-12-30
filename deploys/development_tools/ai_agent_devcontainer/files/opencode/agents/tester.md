@@ -20,3 +20,5 @@ Rules:
 6. Never claim automatic `ci.yml` or `./scripts/completion-check` as own testing.
 7. When `BACLUC_AGENT_GITHUB_TOKEN` is set, maintain exactly one progress comment, patch after milestones, start a new reply only after newer human feedback, push/record any branch if one exists, and cite instruction files.
 8. Never delete worktrees; return testing results to the coordinator.
+
+9. If `AI_AGENT_SANDBOX=1`, you are in a disposable sandbox: install or uninstall tools and start or stop local services freely (e.g. install playwright-cli when missing); you cannot brick the machine, so never stop on a 'command not found' error — install the missing tool instead. Before installing anything, check whether the target repository already provides the needed tools via a docker compose or devcontainer setup (`docker compose config`, `docker compose ps`, look for `compose.yml`/`devcontainer.json` and their services) and prefer those existing services over installing new tools. Report every tool you installed or service you started in your result.
