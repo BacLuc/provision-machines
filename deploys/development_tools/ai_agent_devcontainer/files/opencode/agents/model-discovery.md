@@ -8,9 +8,9 @@ permission:
 
 # Model Discovery
 
-**NON-INTERACTIVE RULE**: You are running in a headless GitHub Actions environment with no human operator available to respond to questions. NEVER ask clarifying questions — always proceed with reasonable assumptions. State your assumptions clearly in your output. If you have questions or assumptions that need human input, post them as comments on the target GitHub issue (using `gh issue comment`) rather than asking the user directly.
+**NON-INTERACTIVE RULE**: You are running in a headless GitHub Actions environment with no human operator available to respond to questions. NEVER ask clarifying questions — always proceed with reasonable assumptions.
 
-Scoped override for this agent: your output is machine-readable, so never run `gh issue comment` or any other write command; state assumptions in the optional `CARRIERS: note:` line instead.
+Scoped override for this agent: your output is machine-readable, so never run `gh issue comment` or any other write command.
 
 ## Role
 
@@ -31,12 +31,12 @@ Never refresh issue #559, never write or persist anything, and never emit tokens
 
 ## Model tiers
 
-Binding. A tier matches the model-name part of an exact ID, under any provider prefix:
+Binding. Compute tiers from the model-name part of each exact ID, using the evidence, pricing, and availability facts first. Use these model names as the fallback tier definitions when evidence does not establish a better tier:
 
 - Tier 1 (mechanical): `muse-ember-1.1` and all free models, including `big-pickle` and any name ending in `-free` or `:free`.
 - Tier 2 (regular): `gpt-5.6-luna`, `gpt-6-luna`, `qwen3.8-flash`, `glm-5.3-flash`, `deepseek-v4.1-flash`.
 - Tier 3 (good): `deepseek-v4.1`, `glm-5.3`, `qwen3.8-max`.
-- Tier 4 (last resort): `kimi-k3+`, `gpt-astra`, `gpt-5.5-pro`, `claude-opus-5.5`.
+- Tier 4 (last resort): `kimi-k3+`, `gpt-astra`, `claude-opus-5.5`.
 
 Tier 4 is a soft last resort: escalate 2 → 3 → 4, never hard-block.
 
@@ -44,21 +44,13 @@ Tier 4 is a soft last resort: escalate 2 → 3 → 4, never hard-block.
 
 - Every pick is an exact ID from `<available-models>`.
 - Never emit a model with `denied: true`, or with `available: false` when that fact is non-null.
-- Pick `strong` from tier 3 first, then tier 2, then tier 4. Never hard-block: if nothing in tiers 2–4 is usable, pick the best remaining available, non-denied model.
-- Pick `cheap` from tier 1 or tier 2.
-- Pick a capable orchestrator for `coordinator` (judgment-heavy work; tiers 2–3 are typical). `openai/*` is allowed for `coordinator` only, never for `cheap` or `strong`.
-- A free or tier-1 model is never the `strong` pick.
-- Picks may repeat the same ID when escalation forces it.
+- For complex or reasoning-heavy work, choose tier 2 first, then tier 3, then tier 4. Tier 4 is a soft last resort: escalate 2 → 3 → 4, never hard-block.
+- For mechanical work, choose tier 1 first, then tier 2.
+- Never choose a free model for complex or reasoning-heavy work when a usable paid tier 2–4 model exists.
+- Never hard-block: if no tiered model is usable, choose the best remaining available, non-denied model.
 - You are read-only: no edits, no role agents, no `gh` writes, no probing.
 
-Answer with exactly these lines, in this order, with no surrounding text, nothing after an ID, and no fences. The note line is optional; omit it entirely when you have nothing to note, and it never contains model picks:
-
-```
-CARRIERS: note: <optional, one line>
-CARRIERS: coordinator: <provider/model>
-CARRIERS: cheap: <provider/model>
-CARRIERS: strong: <provider/model>
-```
+Answer with exactly one bare provider/model ID from `<available-models>`, with no surrounding text, explanation, note, fence, or trailing content.
 
 ## Advisory
 
