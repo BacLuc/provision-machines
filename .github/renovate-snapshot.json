@@ -1,5 +1,6 @@
 [
   "actions/checkout",
+  "actions/setup-node",
   "anchore/syft",
   "ansible",
   "astral-sh/setup-uv",
@@ -20,6 +21,7 @@
   "leoafarias/fvm",
   "mcr.microsoft.com/devcontainers/universal",
   "netcat-openbsd",
+  "node",
   "nodejs/node",
   "nvm-sh/nvm",
   "obra/superpowers",
