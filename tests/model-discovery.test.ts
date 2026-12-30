@@ -1,11 +1,16 @@
 import {
-  selectModel,
+  evidence,
   readCache,
 } from "../deploys/development_tools/ai_agent_devcontainer/files/opencode/model-discovery.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
+const helper =
+  "deploys/development_tools/ai_agent_devcontainer/files/opencode/model-discovery.ts";
 const now = Date.parse("2026-06-01T00:00:00Z");
 const free = {
   model: "opencode/big-pickle",
@@ -21,12 +26,6 @@ const paid = {
   success_rate: 1,
   wilson_lb: 0.55,
   cost_tier: "paid",
-};
-const fallback = "other/default";
-const request = {
-  available: [fallback, free.model, paid.model],
-  kind: "infra",
-  complex: false,
 };
 
 function cluster(key: string, ...models: (typeof free)[]) {
@@ -79,7 +78,7 @@ test("reads only #559 with child-scoped authentication or existing gh credential
   }
 });
 
-test("API errors, missing, malformed and incompatible data preserve policy order", () => {
+test("API errors, missing, malformed and incompatible data yield no evidence", () => {
   const failed = readCache({}, () => {
     throw Error("private diagnostics");
   });
@@ -99,20 +98,20 @@ test("API errors, missing, malformed and incompatible data preserve policy order
       },
     }),
   ]) {
-    assert.equal(selectModel(request, body, now), fallback);
+    assert.equal(evidence(body, {}, now), undefined);
   }
 });
 
 test("strict UTC dates, 30 days inclusive, no future dates", () => {
   const at = (age: number) =>
-    selectModel(
-      request,
+    evidence(
       cache(undefined, { generated_at: new Date(now - age).toISOString() }),
+      {},
       now,
     );
-  assert.equal(at(30 * 86400000), paid.model);
-  assert.equal(at(30 * 86400000 + 1), fallback);
-  assert.equal(at(-1), fallback);
+  assert.notEqual(at(30 * 86400000), undefined);
+  assert.equal(at(30 * 86400000 + 1), undefined);
+  assert.equal(at(-1), undefined);
   for (const generated_at of [
     "2026-05-31",
     "2026-05-31T24:00:00Z",
@@ -120,8 +119,8 @@ test("strict UTC dates, 30 days inclusive, no future dates", () => {
     null,
   ])
     assert.equal(
-      selectModel(request, cache(undefined, { generated_at }), now),
-      fallback,
+      evidence(cache(undefined, { generated_at }), {}, now),
+      undefined,
     );
 });
 
@@ -142,196 +141,141 @@ test("rejects malformed evidence even after a valid row", () => {
         ...invalid,
       } as typeof paid),
     );
-    assert.equal(selectModel(request, body, now), fallback);
+    assert.equal(evidence(body, {}, now), undefined);
   }
 });
 
-test("exact, agent wildcard then global; skip ineligible and unrelated clusters", () => {
-  const clusters = {
-    ...cluster("*:*", paid),
-    ...cluster("coordinator:*", free),
-    ...cluster("coordinator:infra", paid, free),
-  };
-  assert.equal(selectModel(request, cache(clusters), now), paid.model);
-  assert.equal(
-    selectModel({ ...request, kind: "test" }, cache(clusters), now),
-    free.model,
-  );
-  for (const field of [
-    { n: 4 },
-    { distinct_issues: 2 },
-    { wilson_lb: 0.499 },
-  ]) {
-    const body = cache({
-      ...clusters,
-      ...cluster("coordinator:*", { ...free, ...field }),
-    });
-    assert.equal(
-      selectModel({ ...request, kind: "test" }, body, now),
-      paid.model,
-    );
-  }
-  assert.equal(
-    selectModel(request, cache(cluster("builder:infra", paid)), now),
-    fallback,
-  );
-});
-
-test("OpenAI cannot outrank free across clusters", () => {
-  for (const key of ["coordinator:*", "*:*"]) {
-    const body = cache({
-      ...cluster("coordinator:infra", paid),
-      ...cluster(key, free),
-    });
-    assert.equal(selectModel(request, body, now), free.model);
-    assert.equal(
-      selectModel({ ...request, provider: "openai" }, body, now),
-      paid.model,
-    );
-    assert.equal(
-      selectModel({ ...request, deny: [free.model] }, body, now),
-      paid.model,
-    );
-  }
-});
-
-test("only selected cluster tiers constrain complex overrides", () => {
-  const override = { ...request, model: paid.model, complex: true };
-  const other = { ...paid, model: fallback };
-  const asFree = { ...free, model: paid.model };
-  for (const key of [
-    "builder:infra",
-    "coordinator:test",
-    "coordinator:*",
-    "*:*",
-  ]) {
-    const body = cache({
-      ...cluster(key, asFree),
-      ...cluster("coordinator:infra", other, paid),
-    });
-    assert.equal(selectModel(override, body, now), paid.model);
-  }
-  assert.equal(
-    selectModel(
-      override,
-      cache(cluster("coordinator:infra", other, asFree)),
+test("emits every cluster verbatim with facts-only enrichment", () => {
+  assert.deepEqual(
+    evidence(
+      cache({
+        ...cluster("coordinator:infra", free, paid),
+        ...cluster("*:*", paid),
+      }),
+      {},
       now,
     ),
-    fallback,
-  );
-});
-
-function checkCli(input: string, model?: string) {
-  const result = spawnSync(
-    process.execPath,
-    [
-      "deploys/development_tools/ai_agent_devcontainer/files/opencode/model-discovery.ts",
-    ],
     {
-      encoding: "utf8",
-      env: { PATH: "", BACLUC_AGENT_GITHUB_TOKEN: "private" },
-      input,
+      generated_at: new Date(now).toISOString(),
+      age_days: 0,
+      window_days: 90,
+      clusters: {
+        "coordinator:infra": {
+          agent: "coordinator",
+          kind: "infra",
+          recommended: free.model,
+          n: 5,
+          distinct_issues: 3,
+          success_rate: 0.8,
+          wilson_lb: 0.5,
+          cost_tier: "free",
+          models: [
+            { ...free, available: null, denied: null, free: true },
+            { ...paid, available: null, denied: null, free: false },
+          ],
+        },
+        "*:*": {
+          agent: "*",
+          kind: "*",
+          recommended: paid.model,
+          n: 5,
+          distinct_issues: 3,
+          success_rate: 1,
+          wilson_lb: 0.55,
+          cost_tier: "paid",
+          models: [{ ...paid, available: null, denied: null, free: false }],
+        },
+      },
     },
   );
-  assert.equal(result.status, model ? 0 : 1);
-  assert.equal(result.stdout, model ? `CARRIERS: coordinator: ${model}\n` : "");
-  assert.equal(result.stderr, "");
+});
+
+function fixture(body: string) {
+  const dir = mkdtempSync(join(tmpdir(), "model-discovery-"));
+  mkdirSync(join(dir, "bin"));
+  writeFileSync(join(dir, "body.json"), body);
+  writeFileSync(join(dir, "bin", "gh"), `#!/bin/sh\ncat '${dir}/body.json'\n`);
+  chmodSync(join(dir, "bin", "gh"), 0o755);
+  return dir;
 }
 
-test("CLI emits only the carrier or fails silently without gh", () => {
-  checkCli(JSON.stringify(request), fallback);
-  checkCli(JSON.stringify({ ...request, available: [] }));
-  checkCli(
-    JSON.stringify({
-      ...request,
-      complex: true,
-      deny: [fallback],
-      model: free.model,
-      provider: "openai",
-    }),
-    paid.model,
+function cli(dir: string, extraEnv: NodeJS.ProcessEnv = {}) {
+  return spawnSync(process.execPath, [helper], {
+    encoding: "utf8",
+    env: {
+      PATH: `${join(dir, "bin")}:/usr/bin:/bin`,
+      ...extraEnv,
+    },
+  });
+}
+
+test("CLI enriches evidence from RUNNER_TEMP and skips deny-list comments", () => {
+  const generated_at = new Date(Date.now() - 2 * 86400000).toISOString();
+  const dir = fixture(cache(undefined, { generated_at }));
+  mkdirSync(join(dir, "agent-runner", "scripts"), { recursive: true });
+  writeFileSync(join(dir, "available-models.txt"), `${free.model}\n`);
+  writeFileSync(
+    join(dir, "agent-runner", "scripts", "model-deny-list.txt"),
+    `# stale header\n\ngpt-5\\.5\n#?${free.model}\n(\n`,
+  );
+  const result = cli(dir, { RUNNER_TEMP: dir });
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, "");
+  assert.deepEqual(JSON.parse(result.stdout), {
+    generated_at,
+    age_days: 2,
+    window_days: 90,
+    clusters: {
+      "coordinator:infra": {
+        agent: "coordinator",
+        kind: "infra",
+        recommended: free.model,
+        n: 5,
+        distinct_issues: 3,
+        success_rate: 0.8,
+        wilson_lb: 0.5,
+        cost_tier: "free",
+        models: [
+          { ...free, available: true, denied: false, free: true },
+          { ...paid, available: false, denied: true, free: false },
+        ],
+      },
+    },
+  });
+});
+
+test("CLI reports null availability and denial without RUNNER_TEMP sources", () => {
+  const generated_at = new Date(Date.now() - 86400000).toISOString();
+  const result = cli(fixture(cache(undefined, { generated_at })));
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, "");
+  const data = JSON.parse(result.stdout);
+  assert.equal(data.generated_at, generated_at);
+  assert.equal(data.age_days, 1);
+  assert.deepEqual(
+    data.clusters["coordinator:infra"].models,
+    [free, paid].map((row) => ({
+      ...row,
+      available: null,
+      denied: null,
+      free: row === free,
+    })),
   );
 });
 
-test("CLI rejects malformed JSON without echoing input or diagnostics", () => {
-  checkCli('{"token":"private",');
+test("CLI fails silently without gh", () => {
+  const result = spawnSync(process.execPath, [helper], {
+    encoding: "utf8",
+    env: { PATH: "" },
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr, "");
 });
 
-test("CLI rejects invalid requests before fallback selection", () => {
-  for (const changes of [
-    { complex: null },
-    { complex: undefined },
-    { complex: 0 },
-    { complex: "false" },
-    { available: free.model },
-    { available: [free.model, null] },
-    { available: [free.model, "bad id"] },
-    { kind: null },
-    { kind: "" },
-    { kind: ["infra"] },
-    { deny: null },
-    { deny: free.model },
-    { deny: [false] },
-    { model: 1 },
-    { model: "bad id" },
-    { provider: null },
-    { provider: ["openai"] },
-    { extra: true },
-  ])
-    checkCli(
-      JSON.stringify({ ...request, available: [free.model], ...changes }),
-    );
-  for (const input of ["null", "[]", "true", "{}"]) checkCli(input);
-});
-
-test("only strict dual improvement promotes OpenAI over free, independent of row order", () => {
-  for (const candidate of [
-    paid,
-    { ...paid, success_rate: free.success_rate },
-    { ...paid, wilson_lb: free.wilson_lb },
-    { ...paid, success_rate: 0.7 },
-  ]) {
-    for (const rows of [
-      [candidate, free],
-      [free, candidate],
-    ])
-      assert.equal(
-        selectModel(request, cache(cluster("coordinator:infra", ...rows)), now),
-        candidate === paid ? paid.model : free.model,
-      );
-  }
-  const other = { ...paid, model: fallback };
-  assert.equal(
-    selectModel(request, cache(cluster("coordinator:infra", other, paid)), now),
-    fallback,
-  );
-});
-
-test("exact and provider overrides respect availability, deny and complexity", () => {
-  const choose = (changes: Partial<Parameters<typeof selectModel>[0]>) =>
-    selectModel({ ...request, ...changes }, cache(), now);
-  assert.equal(choose({ model: free.model, provider: "openai" }), free.model);
-  assert.equal(choose({ provider: "opencode" }), free.model);
-  assert.equal(
-    choose({ model: "missing/model", provider: "missing" }),
-    paid.model,
-  );
-  assert.equal(choose({ deny: [paid.model], model: paid.model }), free.model);
-  assert.equal(choose({ available: [fallback, free.model] }), free.model);
-  assert.equal(choose({ complex: true, model: free.model }), paid.model);
-  assert.equal(
-    choose({
-      complex: true,
-      available: [
-        "x/nemotron-a",
-        "x/muse-spark-b",
-        "x/mimo-v2.5-free",
-        "x/ling-3.0-flash-fin-free",
-        "x/foo:free",
-        free.model,
-      ],
-    }),
-    undefined,
-  );
-  assert.equal(choose({ available: [] }), undefined);
+test("CLI fails silently when gh prints a rejected body", () => {
+  const result = cli(fixture("{"));
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr, "");
 });

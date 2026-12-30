@@ -1,15 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-type Request = {
-  available: string[];
-  kind: string;
-  complex: boolean;
-  deny?: string[];
-  model?: string;
-  provider?: string;
-};
-
 type Candidate = {
   model: string;
   n: number;
@@ -24,6 +15,25 @@ type Cluster = Omit<Candidate, "model"> & {
   kind: string;
   recommended: string;
   models: Candidate[];
+};
+
+type Envelope = {
+  generated_at: string;
+  window_days: number;
+  clusters: Record<string, Cluster>;
+};
+
+type EvidenceRow = Candidate & {
+  available: boolean | null;
+  denied: boolean | null;
+  free: boolean;
+};
+
+type Evidence = {
+  generated_at: string;
+  age_days: number;
+  window_days: number;
+  clusters: Record<string, Omit<Cluster, "models"> & { models: EvidenceRow[] }>;
 };
 
 export function readCache(
@@ -62,24 +72,6 @@ export function readCache(
 function modelId(id: unknown) {
   return (
     typeof id === "string" && /^[\w.-]+\/[\w.:+-]+(?:\/[\w.:+-]+)*$/.test(id)
-  );
-}
-
-function validRequest(value: unknown): value is Request {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const { available, complex, kind, deny, model, provider, ...extra } =
-    value as Record<string, unknown>;
-  return (
-    Object.keys(extra).length === 0 &&
-    typeof complex === "boolean" &&
-    typeof kind === "string" &&
-    /^[\w-]+$/.test(kind) &&
-    Array.isArray(available) &&
-    available.every(modelId) &&
-    (deny === undefined || (Array.isArray(deny) && deny.every(modelId))) &&
-    (model === undefined || modelId(model)) &&
-    (provider === undefined ||
-      (typeof provider === "string" && /^[\w.-]+$/.test(provider)))
   );
 }
 
@@ -126,8 +118,8 @@ function validCluster([key, c]: [string, Cluster]) {
 function parseCache(
   body: string | undefined,
   now: number,
-): Record<string, Cluster> {
-  if (!body) return {};
+): Envelope | undefined {
+  if (!body) return undefined;
   try {
     const { version, generated_at, window_days, clusters } = JSON.parse(body);
     if (
@@ -140,7 +132,7 @@ function parseCache(
       Array.isArray(clusters) ||
       !Object.entries<Cluster>(clusters).every(validCluster)
     )
-      return {};
+      return undefined;
     const generated = Date.parse(generated_at);
     if (
       !Number.isFinite(generated) ||
@@ -149,10 +141,10 @@ function parseCache(
       generated > now ||
       now - generated > 30 * 86400000
     )
-      return {};
-    return clusters;
+      return undefined;
+    return { generated_at, window_days, clusters };
   } catch {
-    return {};
+    return undefined;
   }
 }
 
@@ -164,77 +156,63 @@ function isFree(row: Candidate) {
   return row.cost_tier === "free" || free(row.model);
 }
 
-function candidates(request: Request, models: Candidate[]) {
-  const knownFree = new Set(models.filter(isFree).map((row) => row.model));
-  const allowed = request.available.filter(
-    (id) =>
-      modelId(id) &&
-      !request.deny?.includes(id) &&
-      (!request.complex ||
-        (!knownFree.has(id) &&
-          !free(id) &&
-          !/\/(nemotron-|muse-spark-)/i.test(id))),
+function readLines(path: string) {
+  try {
+    return readFileSync(path, "utf8").split("\n");
+  } catch {
+    return undefined;
+  }
+}
+
+function matchesDeny(model: string, patterns?: string[]) {
+  if (!patterns) return null;
+  for (const pattern of patterns) {
+    try {
+      if (new RegExp(pattern).test(model)) return true;
+    } catch {}
+  }
+  return false;
+}
+
+export function evidence(
+  body: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+  now = Date.now(),
+): Evidence | undefined {
+  const envelope = parseCache(body, now);
+  if (!envelope) return undefined;
+  const availableLines = readLines(`${env.RUNNER_TEMP}/available-models.txt`);
+  const allow = availableLines && new Set(availableLines);
+  const denyLines = readLines(
+    `${env.RUNNER_TEMP}/agent-runner/scripts/model-deny-list.txt`,
   );
-  const provider = allowed.filter(
-    (id) => id.split("/")[0] === request.provider,
-  );
+  const patterns = denyLines?.filter((line) => !/^\s*(#|$)/.test(line));
   return {
-    pool: provider.length ? provider : allowed,
-    override:
-      request.model && allowed.includes(request.model)
-        ? request.model
-        : undefined,
+    generated_at: envelope.generated_at,
+    age_days: Math.round((now - Date.parse(envelope.generated_at)) / 86400000),
+    window_days: envelope.window_days,
+    clusters: Object.fromEntries(
+      Object.entries(envelope.clusters).map(([key, c]) => [
+        key,
+        {
+          ...c,
+          models: c.models.map((row) => ({
+            ...row,
+            available: allow ? allow.has(row.model) : null,
+            denied: matchesDeny(row.model, patterns),
+            free: isFree(row),
+          })),
+        },
+      ]),
+    ),
   };
 }
 
-export function selectModel(request: Request, body?: string, now = Date.now()) {
-  const clusters = parseCache(body, now);
-  let deferred: string | undefined;
-  let fallback: ReturnType<typeof candidates> | undefined;
-  for (const key of [`coordinator:${request.kind}`, "coordinator:*", "*:*"]) {
-    const models = clusters[key]?.models;
-    if (!models) continue;
-    const selection = candidates(request, models);
-    fallback ??= selection;
-    const rows = models.filter(
-      (row) =>
-        selection.pool.includes(row.model) &&
-        row.n >= 5 &&
-        row.distinct_issues >= 3 &&
-        row.wilson_lb >= 0.5,
-    );
-    if (!rows.length) continue;
-    if (selection.override) return selection.override;
-    const first = rows[0];
-    const bestFree = rows.find(isFree);
-    if (!deferred && first !== bestFree && !first.model.startsWith("openai/"))
-      return first.model;
-    if (!bestFree) {
-      if (request.complex) return first.model;
-      deferred ??= first.model;
-      continue;
-    }
-    const stronger = rows.find(
-      (row) =>
-        row.model.startsWith("openai/") &&
-        !isFree(row) &&
-        row.wilson_lb > bestFree.wilson_lb &&
-        row.success_rate > bestFree.success_rate,
-    );
-    return (stronger ?? bestFree).model;
-  }
-  fallback ??= candidates(request, []);
-  return deferred ?? fallback.override ?? fallback.pool[0];
-}
-
 if (import.meta.main) {
-  let request: unknown;
+  let data;
   try {
-    request = JSON.parse(readFileSync(0, "utf8"));
-  } catch {
-    process.exit(1);
-  }
-  const model = validRequest(request) && selectModel(request, readCache());
-  if (model) console.log(`CARRIERS: coordinator: ${model}`);
+    data = evidence(readCache());
+  } catch {}
+  if (data) console.log(JSON.stringify(data));
   else process.exitCode = 1;
 }
