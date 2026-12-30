@@ -47,7 +47,7 @@ function cache(
   });
 }
 
-test("reads only #559 with child-scoped authentication or existing gh credentials", () => {
+test("reads the configured issue with child-scoped authentication", () => {
   for (const env of [
     {},
     { GH_TOKEN: "existing" },
@@ -75,6 +75,66 @@ test("reads only #559 with child-scoped authentication or existing gh credential
     ]);
     assert.equal(body, cache());
     assert.deepEqual(env, before);
+  }
+});
+
+test("resolves cache issue from CLI, environment, title lookup, or default", () => {
+  const calls: string[][] = [];
+  const run = (_command: string, args: string[]) => {
+    calls.push(args);
+    return args[0] === "issue" ? "612\n" : cache();
+  };
+  assert.equal(
+    readCache({ MODEL_TASK_CLUSTERS_CACHE_ISSUE: "611" }, run, [
+      "--issue",
+      "610",
+    ]),
+    cache(),
+  );
+  assert.match(calls[0].join(" "), /issues\/610/);
+  calls.length = 0;
+  readCache({ MODEL_TASK_CLUSTERS_CACHE_ISSUE: "611" }, run, []);
+  assert.match(calls[0].join(" "), /issues\/611/);
+  calls.length = 0;
+  readCache({}, run, []);
+  assert.deepEqual(calls[0], [
+    "issue",
+    "list",
+    "-R",
+    "bacluc-agent/agent-todo",
+    "--state",
+    "open",
+    "--search",
+    'in:title "model-task-clusters cache"',
+    "--json",
+    "number",
+    "--jq",
+    ".[0].number",
+  ]);
+  assert.match(calls[1].join(" "), /issues\/612/);
+  calls.length = 0;
+  readCache(
+    {},
+    (_command, args) => {
+      calls.push(args);
+      if (args[0] === "issue") throw Error("lookup unavailable");
+      return cache();
+    },
+    [],
+  );
+  assert.match(calls[1].join(" "), /issues\/559/);
+});
+
+test("discovery output is exactly one bare provider/model ID", () => {
+  const valid = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.:+-]+(?:\/[A-Za-z0-9_.:+-]+)*$/;
+  assert.match("openai/gpt-5.6-luna", valid);
+  for (const output of [
+    "CARRIERS: coordinator: openai/gpt-5.6-luna",
+    "```\nopenai/gpt-5.6-luna\n```",
+    " openai/gpt-5.6-luna",
+    "openai/gpt-5.6-luna\nopenai/gpt-6-luna",
+  ]) {
+    assert.doesNotMatch(output, valid);
   }
 });
 

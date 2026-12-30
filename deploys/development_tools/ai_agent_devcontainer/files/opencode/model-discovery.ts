@@ -48,9 +48,11 @@ export function readCache(
       stdio: "pipe";
     },
   ) => string = execFileSync,
+  args = process.argv.slice(2),
 ) {
   const { BACLUC_AGENT_GITHUB_TOKEN, ...child } = env;
   if (BACLUC_AGENT_GITHUB_TOKEN) child.GH_TOKEN = BACLUC_AGENT_GITHUB_TOKEN;
+  const issue = issueNumber(args, env, run);
   try {
     return run(
       "gh",
@@ -58,7 +60,7 @@ export function readCache(
         "api",
         "--hostname",
         "github.com",
-        "repos/bacluc-agent/agent-todo/issues/559",
+        `repos/bacluc-agent/agent-todo/issues/${issue}`,
         "--jq",
         ".body",
       ],
@@ -66,6 +68,56 @@ export function readCache(
     );
   } catch {
     return undefined;
+  }
+}
+
+function positiveIssue(value: unknown) {
+  return typeof value === "string" && /^[1-9]\d*$/.test(value)
+    ? value
+    : undefined;
+}
+
+function issueNumber(
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  run: (
+    command: string,
+    args: string[],
+    options: {
+      env: NodeJS.ProcessEnv;
+      encoding: "utf8";
+      timeout: number;
+      stdio: "pipe";
+    },
+  ) => string,
+) {
+  const flag = args.findIndex((arg) => arg === "--issue");
+  const cli = flag >= 0 ? positiveIssue(args[flag + 1]) : undefined;
+  if (cli) return cli;
+  const configured = positiveIssue(env.MODEL_TASK_CLUSTERS_CACHE_ISSUE);
+  if (configured) return configured;
+  try {
+    const found = run(
+      "gh",
+      [
+        "issue",
+        "list",
+        "-R",
+        "bacluc-agent/agent-todo",
+        "--state",
+        "open",
+        "--search",
+        'in:title "model-task-clusters cache"',
+        "--json",
+        "number",
+        "--jq",
+        ".[0].number",
+      ],
+      { env, encoding: "utf8", timeout: 10000, stdio: "pipe" },
+    ).trim();
+    return positiveIssue(found) || "559";
+  } catch {
+    return "559";
   }
 }
 
