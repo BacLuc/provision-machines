@@ -18,6 +18,11 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 
 RUN printf '#!/bin/sh\nexit 0\n' > /usr/local/share/pull-git-lfs-artifacts.sh
 
+# renovate: datasource=github-tags depName=checkly/checkly-plugin
+ENV CHECKLY_PLUGIN_REF=v1.1.2
+
+RUN git clone --depth 1 --branch "${CHECKLY_PLUGIN_REF}" https://github.com/checkly/checkly-plugin.git /opt/checkly-plugin
+
 USER codespace
 
 ENV NVM_DIR=/usr/local/share/nvm

@@ -5,6 +5,7 @@
   "astral-sh/setup-uv",
   "astral-sh/uv",
   "autojump",
+  "checkly/checkly-plugin",
   "cilium/hubble",
   "cli/cli",
   "curl",

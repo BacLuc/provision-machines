@@ -1,5 +1,16 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledPlugins": {
+    "checkly@checkly": true
+  },
+  "extraKnownMarketplaces": {
+    "checkly": {
+      "source": {
+        "source": "directory",
+        "path": "/opt/checkly-plugin"
+      }
+    }
+  },
   "permissions": {
     "allow": [
       "Agent(*)",
