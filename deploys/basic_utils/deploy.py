@@ -1,3 +1,5 @@
+import io
+
 from pyinfra import host, local
 from pyinfra.facts.files import Directory, File
 from pyinfra.operations import (
@@ -91,6 +93,27 @@ files.line(
 )
 
 if basic_utils["enable_keepassxc"]:
+    applications_dir = f"/home/{user}/.local/share/applications"
+    icon_base = f"/home/{user}/.local/share/icons/hicolor"
+    icon_dir = f"{icon_base}/256x256/apps"
+    desktop_file = f"{applications_dir}/org.keepassxc.KeePassXC.desktop"
+    icon_file = f"{icon_dir}/keepassxc.png"
+
+    files.directory(
+        name="Ensure KeePassXC applications directory exists",
+        path=applications_dir,
+        user=user,
+        group=user,
+        mode="755",
+    )
+    files.directory(
+        name="Ensure KeePassXC icon directory exists",
+        path=icon_dir,
+        user=user,
+        group=user,
+        mode="755",
+    )
+
     files.directory(
         name="Ensure KeePassXC config directory exists",
         path=f"/home/{user}/.config/keepassxc",
@@ -106,6 +129,38 @@ if basic_utils["enable_keepassxc"]:
         group=user,
         mode="755",
         sha256sum=keepassxc_checksum,
+    )
+
+    files.put(
+        name="Install KeePassXC icon",
+        src=f"{dirname_of(__file__)}/files/icons/keepassxc.png",
+        dest=icon_file,
+        user=user,
+        group=user,
+        mode="644",
+    )
+
+    files.put(
+        name="Install KeePassXC desktop entry",
+        src=io.StringIO(
+            f"""[Desktop Entry]
+Version=1.0
+Type=Application
+Name=KeePassXC
+GenericName=Password Manager
+Exec=/home/{user}/bin/keepassxc %f
+TryExec=/home/{user}/bin/keepassxc
+Icon=keepassxc
+Terminal=false
+Categories=Utility;Security;Qt;
+StartupNotify=false
+StartupWMClass=keepassxc
+"""
+        ),
+        dest=desktop_file,
+        user=user,
+        group=user,
+        mode="644",
     )
 
     files.block(
@@ -142,6 +197,30 @@ GlobalAutoTypeModifiers=201326592""",
             after=True,
             content=f"AuthSockOverride={gcr_ssh_agent_socket}",
         )
+else:
+    applications_dir = f"/home/{user}/.local/share/applications"
+    icon_base = f"/home/{user}/.local/share/icons/hicolor"
+    desktop_file = f"{applications_dir}/org.keepassxc.KeePassXC.desktop"
+    icon_file = f"{icon_base}/256x256/apps/keepassxc.png"
+
+    files.file(
+        name="Remove KeePassXC desktop entry",
+        path=desktop_file,
+        present=False,
+    )
+    files.file(
+        name="Remove KeePassXC icon",
+        path=icon_file,
+        present=False,
+    )
+
+server.shell(
+    name="Refresh desktop and icon caches",
+    commands=[
+        f"update-desktop-database {applications_dir} 2>/dev/null || true",
+        f"gtk-update-icon-cache -f -t {icon_base} >/dev/null 2>&1 || true",
+    ],
+)
 
 if basic_utils["enable_signal"]:
     snap.package(packages=["signal-desktop"], _sudo=True)

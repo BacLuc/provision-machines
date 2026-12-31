@@ -121,3 +121,5 @@ Opening a `zoommtg://` link runs `xdg-open https://vshn.zoom.us/j/`, so the `url
 handler above routes it into the Zoom PWA. Removing an entry deletes its launcher on the next
 deploy run; the scheme registration stays, reset it manually with
 `xdg-mime default firefox_firefox.desktop x-scheme-handler/zoommtg`.
+
+On first use of KeePassXC auto-type under Wayland, approve and configure the XDG Global Shortcuts portal consent when prompted.
