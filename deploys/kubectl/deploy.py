@@ -73,7 +73,45 @@ export KUBECONFIG="${shell_tmp_dir}/.kube/config:$KUBECONFIG"
         name="Add kubectl completion for bash",
         src=io.StringIO("""\
 source <(kubectl completion bash)
-complete -F __start_kubectl k
+_kubectl_create_backup()
+{
+  local cur prev
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
+  if [[ "$prev" == --from-schedule ]]; then
+    COMPREPLY=( $(compgen -W "$(timeout 2 kubectl get schedules.k8up.io -o jsonpath='{range .items[*]}{.metadata.name}{"\\n"}{end}' 2>/dev/null)" -- "$cur") )
+    return 0
+  fi
+  if [[ "$prev" == -n || "$prev" == --namespace ]]; then
+    COMPREPLY=( $(compgen -W "$(timeout 2 kubectl get namespaces -o jsonpath='{range .items[*]}{.metadata.name}{"\\n"}{end}' 2>/dev/null)" -- "$cur") )
+    return 0
+  fi
+  if [[ "$prev" == --as ]]; then
+    COMPREPLY=()
+    return 0
+  fi
+  if [[ "$cur" == -* ]]; then
+    COMPREPLY=( $(compgen -W "--from-schedule --from-schedule= -n --namespace --namespace= --as --as= -h --help" -- "$cur") )
+    return 0
+  fi
+  COMPREPLY=()
+}
+__kubectl_orig_start_kubectl=$(declare -f __start_kubectl | sed '1s/__start_kubectl/__kubectl_orig_start_kubectl/')
+eval "$__kubectl_orig_start_kubectl"
+__start_kubectl()
+{
+  local i
+  for ((i=1; i < ${#COMP_WORDS[@]}; i++)); do
+    if [[ ${COMP_WORDS[i]} == create && ${COMP_WORDS[i+1]-} == backup && ${COMP_CWORD} -gt $((i+1)) ]]; then
+      _kubectl_create_backup
+      return
+    fi
+  done
+  __kubectl_orig_start_kubectl
+}
+complete -o default -F __start_kubectl kubectl
+complete -o default -F __start_kubectl k
+complete -o default -F _kubectl_create_backup kubectl-create-backup
 """),
         dest=f"/home/{user}/.bashrc.d/kubectl-completion.sh",
         user=user,
@@ -95,8 +133,44 @@ complete -F __start_kubectl k
             name="Add kubectl completion for zsh",
             src=io.StringIO("""\
 source <(kubectl completion zsh)
-complete -F __start_kubectl k
-[[ $commands[kubectl] ]] && source <(kubectl completion zsh)
+_kubectl_create_backup()
+{
+  local cur prev
+  cur=${words[CURRENT]}
+  prev=${words[CURRENT-1]}
+  if [[ "$prev" == --from-schedule ]]; then
+    compadd -- ${(f)"$(timeout 2 kubectl get schedules.k8up.io -o jsonpath='{range .items[*]}{.metadata.name}{"\\n"}{end}' 2>/dev/null)"}
+    return
+  fi
+  if [[ "$prev" == -n || "$prev" == --namespace ]]; then
+    compadd -- ${(f)"$(timeout 2 kubectl get namespaces -o jsonpath='{range .items[*]}{.metadata.name}{"\\n"}{end}' 2>/dev/null)"}
+    return
+  fi
+  if [[ "$prev" == --as ]]; then
+    return
+  fi
+  if [[ "$cur" == -* ]]; then
+    compadd -- --from-schedule --from-schedule= -n --namespace --namespace= --as --as= -h --help
+    return
+  fi
+}
+compdef _kubectl_create_backup kubectl-create-backup
+if (( $+functions[_kubectl] )); then
+  functions[_kubectl_orig]=${functions[_kubectl]}
+  _kubectl()
+  {
+    local i
+    for ((i=2; i < CURRENT; i++)); do
+      if [[ ${words[i]} == create && ${words[i+1]-} == backup ]]; then
+        _kubectl_create_backup
+        return
+      fi
+    done
+    _kubectl_orig
+  }
+  compdef _kubectl kubectl
+  compdef _kubectl k
+fi
 """),
             dest=f"/home/{user}/.zshrc.d/kubectl-completion.zsh",
             user=user,
