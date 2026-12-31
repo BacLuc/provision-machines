@@ -54,6 +54,7 @@ basicsetup = {
         "htop",
         "nano",
         "rsync",
+        "sudo",
         "tar",
         "tree",
         "unzip",
