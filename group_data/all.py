@@ -318,6 +318,7 @@ ollama = {
     # renovate: datasource=github-releases depName=ollama/ollama
     "ollama_version": "0.40.26",
     "model": "qwen2.5:3b",
+    "ollama_home": "/var/lib/ollama/",
 }
 
 t3_code = {
