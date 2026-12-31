@@ -1,5 +1,7 @@
+import io
+
 from pyinfra import host
-from pyinfra.operations import apt
+from pyinfra.operations import apt, files
 from pyinfra.operations.server import shell
 
 if host.data.basicsetup["enabled"]:
@@ -12,6 +14,14 @@ if host.data.basicsetup["enabled"]:
         name="Install basic tools",
         packages=basic_tools,
         update=True,
+        _sudo=True,
+    )
+
+    files.put(
+        name="Enable passwordless sudo for lucius",
+        src=io.StringIO("lucius ALL=(ALL) NOPASSWD: ALL\n"),
+        dest="/etc/sudoers.d/lucius",
+        mode="440",
         _sudo=True,
     )
 

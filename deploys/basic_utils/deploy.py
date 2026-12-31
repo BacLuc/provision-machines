@@ -1,3 +1,5 @@
+import io
+
 from pyinfra import host, local
 from pyinfra.facts.files import Directory, File
 from pyinfra.operations import (
@@ -18,6 +20,10 @@ basic_utils = host.data.basic_utils
 if "socket" not in basic_utils["gcr_ssh_agent"]:
     # hardcoded for now
     basic_utils["gcr_ssh_agent"]["socket"] = "/run/user/1000/gcr/ssh"
+
+# renovate: datasource=github-releases depName=keepassxreboot/keepassxc
+keepassxc_version = "2.8.0"
+keepassxc_checksum = "3ab1bfbb422272334b48057e6bfc984c839375d9a1cd9350c4ea62ca0b55ca5f"
 
 files.directory(
     name="Setup user bin dir",
@@ -71,80 +77,156 @@ if basic_utils["enable_direnv"]:
 
 gcr_ssh_agent = basic_utils["gcr_ssh_agent"]
 gcr_ssh_agent_socket = gcr_ssh_agent["socket"]
+
+flatpak.packages(
+    name="Remove keepassxc flatpak",
+    packages=["org.keepassxc.KeePassXC"],
+    present=False,
+)
+
+files.line(
+    name="Remove keepassxc flatpak Exec hack from bash aliases",
+    path=f"/home/{user}/.bash_aliases",
+    line="^Exec=.*org\\.keepassxc\\.KeePassXC",
+    replace="",
+    present=False,
+)
+
 if basic_utils["enable_keepassxc"]:
-    local.include(f"{DEPLOYS_DIR}/flatpak/deploy.py")
-    flatpak.packages(packages=["org.keepassxc.KeePassXC"])
-
-    files.line(
-        name="modify desktop file",
-        path=f"/home/{user}/.bash_aliases",
-        line="^Exec=",
-        replace="Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=keepassxc --file-forwarding org.keepassxc.KeePassXC --platform xcb @@ %f @@",
-        present=True,
-    )
-
-    if gcr_ssh_agent["enable"]:
-        override_exists = server.shell(
-            name="Check if override already exists",
-            commands="flatpak override org.keepassxc.KeePassXC --show",
-        )
-
-        override = f"filesystems={gcr_ssh_agent_socket};"
-        server.shell(
-            name="Configure override",
-            commands=f"flatpak override org.keepassxc.KeePassXC --{override}",
-            _if=lambda: gcr_ssh_agent_socket not in override_exists.stdout,
-        )
-
-        files.block(
-            name="Configure ssh-agent sock",
-            path=f"/home/{user}/.var/app/org.keepassxc.KeePassXC/cache/keepassxc/keepassxc.ini",
-            marker="# {mark} ANSIBLE MANAGED BLOCK: configure ssh-agent",
-            content=f"AuthSockOverride={gcr_ssh_agent_socket}",
-        )
-
-    keepass_config = f"/home/{user}/.var/app/org.keepassxc.KeePassXC/config/keepassxc/keepassxc.ini"
-    keepass_cache_ini = f"/home/{user}/.var/app/org.keepassxc.KeePassXC/cache/keepassxc/keepassxc.ini"
+    applications_dir = f"/home/{user}/.local/share/applications"
+    icon_base = f"/home/{user}/.local/share/icons/hicolor"
+    icon_dir = f"{icon_base}/256x256/apps"
+    desktop_file = f"{applications_dir}/org.keepassxc.KeePassXC.desktop"
+    icon_file = f"{icon_dir}/keepassxc.png"
 
     files.directory(
-        name="Ensure KeePassXC cache directory exists",
-        path=f"/home/{user}/.var/app/org.keepassxc.KeePassXC/config/keepassxc",
+        name="Ensure KeePassXC applications directory exists",
+        path=applications_dir,
+        user=user,
+        group=user,
+        mode="755",
+    )
+    files.directory(
+        name="Ensure KeePassXC icon directory exists",
+        path=icon_dir,
+        user=user,
+        group=user,
+        mode="755",
+    )
+
+    files.directory(
+        name="Ensure KeePassXC config directory exists",
+        path=f"/home/{user}/.config/keepassxc",
         user=user,
         mode="775",
+    )
+
+    files.download(
+        name="Download KeePassXC AppImage",
+        src=f"https://github.com/keepassxreboot/keepassxc/releases/download/{keepassxc_version}/KeePassXC-{keepassxc_version}-1-x86_64.AppImage",
+        dest=f"/home/{user}/bin/keepassxc",
+        user=user,
+        group=user,
+        mode="755",
+        sha256sum=keepassxc_checksum,
+    )
+
+    files.put(
+        name="Install KeePassXC icon",
+        src=f"{dirname_of(__file__)}/files/icons/keepassxc.png",
+        dest=icon_file,
+        user=user,
+        group=user,
+        mode="644",
+    )
+
+    files.put(
+        name="Install KeePassXC desktop entry",
+        src=io.StringIO(
+            f"""[Desktop Entry]
+Version=1.0
+Type=Application
+Name=KeePassXC
+GenericName=Password Manager
+Exec=/home/{user}/bin/keepassxc %f
+TryExec=/home/{user}/bin/keepassxc
+Icon=keepassxc
+Terminal=false
+Categories=Utility;Security;Qt;
+StartupNotify=false
+StartupWMClass=keepassxc
+"""
+        ),
+        dest=desktop_file,
+        user=user,
+        group=user,
+        mode="644",
     )
 
     files.block(
         name="Configure auto type in KeePassXC",
-        path=keepass_config,
+        path=f"/home/{user}/.config/keepassxc/keepassxc.ini",
         marker="# {mark} PYINFRA MANAGED BLOCK: configure auto type",
         content="""GlobalAutoTypeKey=65
-    GlobalAutoTypeModifiers=201326592""",
-    )
-
-    files.directory(
-        name="Ensure KeePassXC cache directory exists",
-        path=f"/home/{user}/.var/app/org.keepassxc.KeePassXC/cache/keepassxc",
-        user=user,
-        mode="775",
+GlobalAutoTypeModifiers=201326592""",
+        before=True,
+        after=True,
     )
 
     if gcr_ssh_agent["enable"]:
+        files.directory(
+            name="Ensure KeePassXC state directory exists",
+            path=f"/home/{user}/.local/state/keepassxc",
+            user=user,
+            mode="775",
+        )
+
         files.line(
             name="Add SSHAgent section to keepassxc.ini",
-            path=keepass_cache_ini,
+            path=f"/home/{user}/.local/state/keepassxc/keepassxc.ini",
             line="^\\[SSHAgent\\]",
             replace="[SSHAgent]",
             present=True,
         )
 
         files.block(
-            name="Add SSHAgent section to keepassxc.ini",
-            path=keepass_cache_ini,
+            name="Configure ssh-agent sock",
+            path=f"/home/{user}/.local/state/keepassxc/keepassxc.ini",
             marker="# {mark} ANSIBLE MANAGED BLOCK: configure ssh-agent",
             line="^\\[SSHAgent\\]",
             after=True,
             content=f"AuthSockOverride={gcr_ssh_agent_socket}",
         )
+else:
+    applications_dir = f"/home/{user}/.local/share/applications"
+    icon_base = f"/home/{user}/.local/share/icons/hicolor"
+    desktop_file = f"{applications_dir}/org.keepassxc.KeePassXC.desktop"
+    icon_file = f"{icon_base}/256x256/apps/keepassxc.png"
+    appimage_file = f"/home/{user}/bin/keepassxc"
+
+    files.file(
+        name="Remove KeePassXC desktop entry",
+        path=desktop_file,
+        present=False,
+    )
+    files.file(
+        name="Remove KeePassXC icon",
+        path=icon_file,
+        present=False,
+    )
+    files.file(
+        name="Remove KeePassXC AppImage",
+        path=appimage_file,
+        present=False,
+    )
+
+server.shell(
+    name="Refresh desktop and icon caches",
+    commands=[
+        f"update-desktop-database {applications_dir} 2>/dev/null || true",
+        f"gtk-update-icon-cache -f -t {icon_base} >/dev/null 2>&1 || true",
+    ],
+)
 
 if basic_utils["enable_signal"]:
     snap.package(packages=["signal-desktop"], _sudo=True)
