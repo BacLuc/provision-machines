@@ -125,17 +125,12 @@ test("resolves cache issue from CLI, environment, title lookup, or default", () 
   assert.match(calls[1].join(" "), /issues\/559/);
 });
 
-test("discovery output is exactly one bare provider/model ID", () => {
-  const valid = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.:+-]+(?:\/[A-Za-z0-9_.:+-]+)*$/;
-  assert.match("openai/gpt-5.6-luna", valid);
-  for (const output of [
-    "CARRIERS: coordinator: openai/gpt-5.6-luna",
-    "```\nopenai/gpt-5.6-luna\n```",
-    " openai/gpt-5.6-luna",
-    "openai/gpt-5.6-luna\nopenai/gpt-6-luna",
-  ]) {
-    assert.doesNotMatch(output, valid);
-  }
+test("cache accepts catalog IDs with tildes and multiple path segments", () => {
+  const row = { ...paid, model: "openrouter/~moonshotai/kimi-pro-latest:tee" };
+  const data = evidence(cache(cluster("coordinator:infra", row)), {}, now);
+  assert.deepEqual(data?.clusters["coordinator:infra"].models, [
+    { ...row, available: null, denied: null, free: false },
+  ]);
 });
 
 test("API errors, missing, malformed and incompatible data yield no evidence", () => {
@@ -193,6 +188,8 @@ test("rejects malformed evidence even after a valid row", () => {
     { wilson_lb: -1 },
     { cost_tier: "unknown" },
     { model: "bad" },
+    { model: "openrouter//model" },
+    { model: "openrouter/model\nother/model" },
     { model: free.model },
   ]) {
     const body = cache(
