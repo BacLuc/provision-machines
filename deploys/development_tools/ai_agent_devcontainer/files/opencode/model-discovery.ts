@@ -123,7 +123,7 @@ function issueNumber(
 
 function modelId(id: unknown) {
   return (
-    typeof id === "string" && /^[\w.-]+\/[\w.:+-]+(?:\/[\w.:+-]+)*$/.test(id)
+    typeof id === "string" && /^[\w.-]+\/[\w.:+~-]+(?:\/[\w.:+~-]+)*$/.test(id)
   );
 }
 
