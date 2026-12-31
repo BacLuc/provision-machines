@@ -202,6 +202,7 @@ else:
     icon_base = f"/home/{user}/.local/share/icons/hicolor"
     desktop_file = f"{applications_dir}/org.keepassxc.KeePassXC.desktop"
     icon_file = f"{icon_base}/256x256/apps/keepassxc.png"
+    appimage_file = f"/home/{user}/bin/keepassxc"
 
     files.file(
         name="Remove KeePassXC desktop entry",
@@ -211,6 +212,11 @@ else:
     files.file(
         name="Remove KeePassXC icon",
         path=icon_file,
+        present=False,
+    )
+    files.file(
+        name="Remove KeePassXC AppImage",
+        path=appimage_file,
         present=False,
     )
 
