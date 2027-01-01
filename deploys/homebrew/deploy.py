@@ -14,7 +14,6 @@ if host.data.homebrew["enabled"]:
     homebrew_path = f"{HOMEBREW_LINUXBREW}/Homebrew/bin"
     user_id = host.get_fact(Command, "id -u")
 
-    # renovate: datasource=docker depName=homebrew/brew
     homebrew_version = "latest"
 
     files.directory(
